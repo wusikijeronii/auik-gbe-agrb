@@ -1,3 +1,6 @@
+#include <acul/memory/unique_ptr.hpp>
+#include <acul/type_traits.hpp>
+#include <acul/utility.hpp>
 #include <agrb/texture.hpp>
 #include <auik/detail/context.hpp>
 #include <auik/detail/gpu_context.hpp>
@@ -71,7 +74,7 @@ namespace auik
         {
             const VkImageView raw_view = image_view;
             static_assert(sizeof(VkImageView) <= sizeof(u64), "Image view handle doesn't fit into u64");
-            if constexpr (std::is_pointer_v<VkImageView>)
+            if constexpr (acul::is_pointer_v<VkImageView>)
                 return static_cast<u64>(reinterpret_cast<uintptr_t>(raw_view));
             else return reinterpret_cast<u64>(raw_view);
         }
@@ -455,7 +458,7 @@ namespace auik
                                                   shader_library_path.str().c_str(),
                                                   static_cast<unsigned long long>(static_cast<u64>(result))));
         auto *agrb_ctx = acul::alloc<detail::AgrbContext>(device, descriptor_pool);
-        agrb_ctx->shader_cache = std::move(shaders);
+        agrb_ctx->shader_cache = acul::move(shaders);
         agrb_ctx->shader_library_path = shader_library_path;
         agrb_ctx->create_resources = &create_agrb_resources;
         agrb_ctx->destroy_context = &destroy_agrb_backend;

@@ -1,3 +1,5 @@
+#include <acul/cstring.hpp>
+#include <acul/array.hpp>
 #include "picker.hpp"
 #include <agrb/defaults.hpp>
 #include <agrb/utils/buffer.hpp>
@@ -156,7 +158,7 @@ namespace auik::detail
         if (!clear_values)
         {
             clear_values = acul::alloc_n<vk::ClearValue>(2);
-            clear_values[0] = vk::ClearValue(vk::ClearColorValue(std::array<u32, 4>{0u, 0u, 0u, 0u}));
+            clear_values[0] = vk::ClearValue(vk::ClearColorValue(acul::array<u32, 4>{0u, 0u, 0u, 0u}));
             clear_values[1] = vk::ClearValue(vk::ClearDepthStencilValue(0.0f, 0));
         }
 
@@ -245,7 +247,7 @@ namespace auik::detail
             host_alloc_info.flags |= VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
             if (!agrb::allocate_buffer(buffer, host_alloc_info, buffer.buffer_usage, device)) return false;
             if (!agrb::map_buffer(buffer, device)) return false;
-            std::memset(buffer.mapped, 0, static_cast<size_t>(AUIK_PICK_RESULT_SIZE));
+            acul::memset(buffer.mapped, 0, static_cast<size_t>(AUIK_PICK_RESULT_SIZE));
         }
         return true;
     }

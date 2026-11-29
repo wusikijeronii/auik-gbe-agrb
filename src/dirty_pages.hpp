@@ -1,9 +1,9 @@
 #pragma once
 
+#include <acul/cstring.hpp>
 #include <acul/vector.hpp>
 #include <agrb/vector.hpp>
 #include <amal/common.hpp>
-#include <cstring>
 
 namespace auik::detail
 {
@@ -63,11 +63,11 @@ namespace auik::detail
         const size_t byte_offset = static_cast<size_t>(dst_buffer.alignment_size) * first;
         if (dst_buffer.alignment_size == sizeof(T))
         {
-            std::memcpy(static_cast<u8 *>(dst_buffer.mapped) + byte_offset, src.data() + first, sizeof(T) * count);
+            acul::memcpy(static_cast<u8 *>(dst_buffer.mapped) + byte_offset, src.data() + first, sizeof(T) * count);
             return;
         }
         for (size_t i = 0u; i < count; ++i)
-            std::memcpy(static_cast<u8 *>(dst_buffer.mapped) + byte_offset + dst_buffer.alignment_size * i,
+            acul::memcpy(static_cast<u8 *>(dst_buffer.mapped) + byte_offset + dst_buffer.alignment_size * i,
                         src.data() + first + i, sizeof(T));
     }
 

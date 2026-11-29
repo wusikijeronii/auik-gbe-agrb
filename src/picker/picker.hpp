@@ -1,5 +1,6 @@
 #pragma once
 
+#include <acul/memory/shared_ptr.hpp>
 #include <agrb/descriptors.hpp>
 #include <agrb/framebuffer.hpp>
 #include <agrb/pipeline.hpp>

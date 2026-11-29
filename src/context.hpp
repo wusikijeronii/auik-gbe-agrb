@@ -1,5 +1,7 @@
 #pragma once
 
+#include <acul/memory/shared_ptr.hpp>
+#include <acul/memory/unique_ptr.hpp>
 #include <acul/io/path.hpp>
 #include <acul/vector.hpp>
 #include <agrb/descriptors.hpp>

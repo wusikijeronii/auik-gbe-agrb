@@ -1,3 +1,4 @@
+#include <acul/exception/exception.hpp>
 #include <auik/gbe/agrb/agrb.hpp>
 #include <auik/detail/gpu_context.hpp>
 #include <acul/io/path.hpp>
@@ -23,7 +24,7 @@ int main(int argc, char **argv)
                 auto *backend = auik::create_agrb_backend(device, nullptr, library_path);
                 backend->destroy_context(backend);
             }
-            catch (const std::exception &e)
+            catch (const acul::std_exception &e)
             {
                 rejected = true;
                 assert(acul::string(e.what()).find(library_path.str()) != acul::string::npos);

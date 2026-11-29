@@ -1,5 +1,6 @@
 #pragma once
 
+#include <acul/memory/shared_ptr.hpp>
 #include <agrb/descriptors.hpp>
 #include <agrb/device.hpp>
 #include <agrb/pipeline.hpp>
