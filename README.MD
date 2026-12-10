@@ -1,6 +1,6 @@
 # Auik Agrb GPU Backend
 
-`auik-gbe-agrb` is the Agrb GPU backend for [Auik](https://repos.wusikijeronii.me/app3d/auik).
+`auik-gbe-agrb` is the Agrb GPU backend for [Auik](https://repos.wusikijeronii.me/auik).
 It connects Auik resources to the Agrb rendering layer.
 
 ## Features
@@ -54,10 +54,10 @@ Pass it to Auik through `auik::CreateInfo::set_gpu_backend()`.
 
 ## Dependencies
 
-- [auik](https://repos.wusikijeronii.me/app3d/auik)
-- [agrb](https://repos.wusikijeronii.me/app3d/agrb)
-- [acul](https://repos.wusikijeronii.me/app3d/acul)
-- [amal](https://repos.wusikijeronii.me/app3d/amal)
+- [auik](https://repos.wusikijeronii.me/auik)
+- [agrb](https://repos.wusikijeronii.me/agrb)
+- [acul](https://repos.wusikijeronii.me/acul)
+- [amal](https://repos.wusikijeronii.me/amal)
 
 ## License
 This project is licensed under the [MIT License](LICENSE).
