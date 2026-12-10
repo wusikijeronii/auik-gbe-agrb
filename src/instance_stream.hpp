@@ -3,7 +3,6 @@
 #include <agrb/vector.hpp>
 #include <auik/gbe/agrb/agrb.hpp>
 #include <core/pipelines/stream_data.hpp>
-#include <cstring>
 #include "context.hpp"
 #include "dirty_pages.hpp"
 

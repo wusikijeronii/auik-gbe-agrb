@@ -4,8 +4,6 @@
 #include <auik-gbe-agrb/shaders.h>
 #include <auik/gbe/agrb/vertex_pipeline.hpp>
 #include <auik/pipelines.hpp>
-#include <cstddef>
-#include <cstring>
 #include "../context.hpp"
 #include "../dirty_pages.hpp"
 
@@ -344,8 +342,8 @@ namespace auik::detail
     {
         auto *pipeline = stream->pipeline;
         auto *ctx = get_agrb_context(gpu_context);
-        assert(pipeline && pipeline->descriptor_set_layout);
-        assert(ctx->clip_rects);
+        ACUL_ASSERT(pipeline && pipeline->descriptor_set_layout);
+        ACUL_ASSERT(ctx->clip_rects);
 
         const auto &clip_rects_data = ctx->clip_rects[frame_id].data();
         const vk::Buffer clip_rects_buffer = clip_rects_data.vk_buffer;

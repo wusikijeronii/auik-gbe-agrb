@@ -110,7 +110,7 @@ namespace auik::detail
         bool update_descriptors(AgrbContext *ctx, u32 frame_id);
         inline PickerFrameData &frame_rects(u32 frame_id)
         {
-            assert(_rects);
+            ACUL_ASSERT(_rects);
             return _rects[frame_id];
         }
     };

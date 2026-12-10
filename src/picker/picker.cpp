@@ -254,9 +254,9 @@ namespace auik::detail
 
     bool GPUPicker::update_descriptors(AgrbContext *ctx, u32 frame_id)
     {
-        assert(!_descriptor_sets.empty());
-        assert(frame_id < _descriptor_sets.size());
-        assert(ctx->clip_rects);
+        ACUL_ASSERT(!_descriptor_sets.empty());
+        ACUL_ASSERT(frame_id < _descriptor_sets.size());
+        ACUL_ASSERT(ctx->clip_rects);
 
         const auto &transforms_data = _rects[frame_id].transforms.data();
         const auto &styles_data = _rects[frame_id].styles.data();
@@ -370,7 +370,7 @@ namespace auik::detail
                                        DrawPipeline &pipeline)
     {
         auto *tmp = static_cast<agrb::graphics_pipeline_batch::artifact::custom_data_t<u32> *>(artifact.tmp);
-        assert(tmp);
+        ACUL_ASSERT(tmp);
 
         artifact.config.load_defaults();
         artifact.config.color_blend_attachment.setBlendEnable(false);
@@ -580,10 +580,10 @@ namespace auik::detail
         }
         auto *agrb_ctx = get_agrb_context(gpu_context);
         auto &picker = agrb_ctx->picker;
-        assert(picker->attachments);
+        ACUL_ASSERT(picker->attachments);
         picker->render(agrb_ctx, static_cast<vk::CommandBuffer *>(sync_ctx));
         const u32 frames_in_flight = global_ctx.frames_in_flight;
-        assert(frames_in_flight > 0);
+        ACUL_ASSERT(frames_in_flight > 0);
         const u32 read_frame_id = (global_ctx.frame_id + frames_in_flight - 1) % frames_in_flight;
         picker->pick(agrb_ctx, read_frame_id);
     }

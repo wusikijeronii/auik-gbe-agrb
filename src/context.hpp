@@ -43,7 +43,7 @@ namespace auik::detail
 
     inline AgrbContext *get_agrb_context(GPUContext *gpu_ctx)
     {
-        assert(gpu_ctx && "gpu_backend is null");
+        ACUL_ASSERT(gpu_ctx && "gpu_backend is null");
         return static_cast<AgrbContext *>(gpu_ctx);
     }
 

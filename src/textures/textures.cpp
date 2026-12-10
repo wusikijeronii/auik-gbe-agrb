@@ -58,7 +58,7 @@ namespace auik
         if (!pipeline.descriptor_set_layout) return false;
 
         auto *ctx = detail::get_agrb_context(detail::get_context().gpu_ctx);
-        assert(ctx && ctx->bindless_texture_layout);
+        ACUL_ASSERT(ctx && ctx->bindless_texture_layout);
         const vk::DescriptorSetLayout set_layouts[] = {pipeline.descriptor_set_layout->layout(),
                                                        ctx->bindless_texture_layout->layout()};
         const vk::PushConstantRange push_constant{vk::ShaderStageFlagBits::eVertex, 0, sizeof(amal::vec2)};

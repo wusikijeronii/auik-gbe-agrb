@@ -81,7 +81,7 @@ namespace auik
 
         static bool ensure_bindless_texture_table(AgrbContext *ctx)
         {
-            assert(ctx && ctx->descriptor_pool);
+            ACUL_ASSERT(ctx && ctx->descriptor_pool);
             if (!ctx->bindless_texture_layout)
             {
                 ctx->bindless_texture_layout =
@@ -124,16 +124,16 @@ namespace auik
 
         static inline agrb::vector<amal::vec4> &get_current_clip_rects(AgrbContext *ctx)
         {
-            assert(ctx && ctx->clip_rects);
+            ACUL_ASSERT(ctx && ctx->clip_rects);
             const u32 frame_id = get_context().frame_id;
-            assert(frame_id < get_context().frames_in_flight);
+            ACUL_ASSERT(frame_id < get_context().frames_in_flight);
             return ctx->clip_rects[frame_id];
         }
 
         static inline void mark_clip_rects_reallocated(AgrbContext *ctx, u32 frame_id)
         {
-            assert(ctx && ctx->clip_rects_reallocated);
-            assert(frame_id < get_context().frames_in_flight);
+            ACUL_ASSERT(ctx && ctx->clip_rects_reallocated);
+            ACUL_ASSERT(frame_id < get_context().frames_in_flight);
             ctx->clip_rects_reallocated[frame_id] = true;
         }
 
@@ -150,7 +150,7 @@ namespace auik
             auto *ctx = get_agrb_context(gpu_context);
             auto &clip_rects = get_current_clip_rects(ctx);
             const u32 id = static_cast<u32>(ctx->clip_rects_master.size());
-            assert(id < 0xFFFFu && "Clip rect limit exceeded (u16)");
+            ACUL_ASSERT(id < 0xFFFFu && "Clip rect limit exceeded (u16)");
             ctx->clip_rects_master.push_back(rect);
             const u32 version = next_cache_version(ctx->clip_rects_master_version);
             reset_dirty_pages(ctx->clip_rects_master_pages, ctx->clip_rects_master.size(), version);
@@ -203,7 +203,7 @@ namespace auik
         static void copy_clip_rects_frame_impl(GPUContext *gpu_context, u32 dst_frame_id, u32 src_frame_id)
         {
             auto *ctx = get_agrb_context(gpu_context);
-            assert(ctx->clip_rects);
+            ACUL_ASSERT(ctx->clip_rects);
             const u32 frames = get_context().frames_in_flight;
             if (dst_frame_id >= frames || src_frame_id >= frames || dst_frame_id == src_frame_id) return;
             auto &dst = ctx->clip_rects[dst_frame_id];
@@ -490,19 +490,19 @@ namespace auik
     {
         auto &global_ctx = detail::get_context();
         auto *ctx = detail::get_agrb_context(global_ctx.gpu_ctx);
-        assert(ctx->descriptor_pool && "AUIK AGRB descriptor pool is not initialized");
-        assert(sampler && image_view && "AUIK texture descriptor requires valid sampler and image view");
+        ACUL_ASSERT(ctx->descriptor_pool && "AUIK AGRB descriptor pool is not initialized");
+        ACUL_ASSERT(sampler && image_view && "AUIK texture descriptor requires valid sampler and image view");
 
         const u64 handle = detail::image_view_to_handle(image_view);
         const auto bind_it = global_ctx.texture_bind_slots.find(handle);
         if (bind_it != global_ctx.texture_bind_slots.end())
         {
             const u32 bind_slot = bind_it->second;
-            assert(bind_slot < global_ctx.textures.size());
+            ACUL_ASSERT(bind_slot < global_ctx.textures.size());
             return global_ctx.textures[bind_slot];
         }
 
-        assert(global_ctx.textures.size() < global_ctx.max_textures_size && "AUIK texture capacity exceeded");
+        ACUL_ASSERT(global_ctx.textures.size() < global_ctx.max_textures_size && "AUIK texture capacity exceeded");
         if (global_ctx.textures.size() >= global_ctx.max_textures_size) return AUIK_INVALID_TEXTURE_ID;
 
         global_ctx.textures.push_back(TextureID{handle, static_cast<u32>(global_ctx.textures.size())});
