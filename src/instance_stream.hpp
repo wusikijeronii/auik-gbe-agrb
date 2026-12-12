@@ -1,5 +1,6 @@
 #pragma once
 
+#include <acul/cstring.hpp>
 #include <agrb/vector.hpp>
 #include <auik/gbe/agrb/agrb.hpp>
 #include <core/pipelines/stream_data.hpp>
@@ -8,7 +9,7 @@
 
 namespace auik::detail
 {
-    struct QuadsStyleData
+    struct quads_style_data
     {
         u32 background_color = 0u;
         u32 border_color = 0u;
@@ -18,7 +19,7 @@ namespace auik::detail
         u32 mask = 0u;
     };
 
-    struct TexturesStyleData
+    struct textures_style_data
     {
         amal::rect uv_rect;
         u32 tint_color = 0u;
@@ -28,44 +29,33 @@ namespace auik::detail
         u32 flags = 0u;
     };
 
-    static_assert(sizeof(amal::rect) == 16u);
-    static_assert(sizeof(QuadsStyleData) == 24u);
-    static_assert(sizeof(TexturesStyleData) == 32u);
+    // Style updates compare the packed GPU records byte for byte.
+    static_assert(sizeof(amal::vec2) == 2 * sizeof(f32));
+    static_assert(sizeof(amal::rect) == 2 * sizeof(amal::vec2));
+    static_assert(sizeof(quads_style_data) == 3 * sizeof(u32) + 3 * sizeof(f32));
+    static_assert(sizeof(textures_style_data) == sizeof(amal::rect) + 2 * sizeof(u32) + sizeof(f32) + 2 * sizeof(u16));
 
-    template <typename InstanceData>
-    struct InstanceSplitTraits;
+    template <typename ID> struct instance_split_traits;
 
-    template <>
-    struct InstanceSplitTraits<QuadsInstanceData>
+    template <> struct instance_split_traits<quads_instance_data>
     {
-        using Style = QuadsStyleData;
-        static amal::rect transform(const QuadsInstanceData &v) { return v.rect; }
-        static Style style(const QuadsInstanceData &v)
+        using style_type = quads_style_data;
+
+        static amal::rect transform(const quads_instance_data &v) { return v.rect; }
+        static style_type style(const quads_instance_data &v)
         {
             return {v.background_color, v.border_color, v.border_radius, v.border_thickness, v.z_order, v.mask};
         }
-        static bool equal(const Style &a, const Style &b)
-        {
-            return a.background_color == b.background_color && a.border_color == b.border_color &&
-                   a.border_radius == b.border_radius && a.border_thickness == b.border_thickness &&
-                   a.z_order == b.z_order && a.mask == b.mask;
-        }
     };
 
-    template <>
-    struct InstanceSplitTraits<TexturesInstanceData>
+    template <> struct instance_split_traits<textures_instance_data>
     {
-        using Style = TexturesStyleData;
-        static amal::rect transform(const TexturesInstanceData &v) { return v.rect; }
-        static Style style(const TexturesInstanceData &v)
+        using style_type = textures_style_data;
+
+        static amal::rect transform(const textures_instance_data &v) { return v.rect; }
+        static style_type style(const textures_instance_data &v)
         {
             return {v.uv_rect, v.tint_color, v.z_order, v.texture_id, v.clip_id, v.flags};
-        }
-        static bool equal(const Style &a, const Style &b)
-        {
-            return a.uv_rect.offset == b.uv_rect.offset && a.uv_rect.size == b.uv_rect.size &&
-                   a.tint_color == b.tint_color && a.z_order == b.z_order && a.texture_id == b.texture_id &&
-                   a.clip_id == b.clip_id && a.flags == b.flags;
         }
     };
 
@@ -74,58 +64,59 @@ namespace auik::detail
         return a.offset == b.offset && a.size == b.size;
     }
 
-    template <typename InstanceData>
-    struct InstanceMasterData
+    template <typename ID> struct instance_master_data
     {
-        // Canonical CPU state. Frame buffers are upload targets and are never read back for synchronization.
-        using Style = typename InstanceSplitTraits<InstanceData>::Style;
+        // canonical CPU state. frame buffers are upload targets and are never read back for synchronization.
+        using style_type = typename instance_split_traits<ID>::style_type;
+
         acul::vector<amal::rect> transforms;
-        acul::vector<Style> styles;
+        acul::vector<style_type> styles;
         u32 transform_version = 0u;
         u32 style_version = 0u;
-        DirtyPageState transform_pages;
-        DirtyPageState style_pages;
+        dirty_page_state transform_pages;
+        dirty_page_state style_pages;
     };
 
-    template <typename InstanceData>
-    struct InstanceStream
+    template <typename ID> struct instance_stream
     {
-        using InstanceType = InstanceData;
-        using Style = typename InstanceSplitTraits<InstanceData>::Style;
-        InstanceMasterData<InstanceData> *master = nullptr;
+        using instance_type = ID;
+        using style_type = typename instance_split_traits<ID>::style_type;
+
+        instance_master_data<ID> *master = nullptr;
         agrb::vector<amal::rect> transforms;
-        agrb::vector<Style> styles;
+        agrb::vector<style_type> styles;
         vk::DescriptorSet descriptor_set;
         vk::Buffer descriptor_buffer_transforms = nullptr;
         vk::Buffer descriptor_buffer_styles = nullptr;
         vk::Buffer descriptor_buffer_clip_rects = nullptr;
         u32 transform_version = 0u;
         u32 style_version = 0u;
-        DirtyPageState transform_pages;
-        DirtyPageState style_pages;
+        dirty_page_state transform_pages;
+        dirty_page_state style_pages;
         bool descriptor_buffer_transforms_dirty = true;
         bool descriptor_buffer_styles_dirty = true;
     };
 
-    template <typename InstanceData>
-    DrawDataID push_data_to_instance_stream(DrawStream *stream, const void *data, u32 frame_id)
+    template <typename ID>
+    draw_data_id push_data_to_instance_stream(draw_stream *stream, const void *data, u32 frame_id)
     {
-        using Traits = InstanceSplitTraits<InstanceData>;
-        auto &gpu = static_cast<InstanceStream<InstanceData> *>(stream->stream_instances)[frame_id];
+        using traits = instance_split_traits<ID>;
+
+        auto &gpu = static_cast<instance_stream<ID> *>(stream->stream_instances)[frame_id];
         auto &master = *gpu.master;
-        const auto &value = *static_cast<const InstanceData *>(data);
-        DrawDataID id{};
+        const auto &value = *static_cast<const ID *>(data);
+        draw_data_id id{};
         id.render_id = static_cast<u32>(master.transforms.size());
-        master.transforms.push_back(Traits::transform(value));
-        master.styles.push_back(Traits::style(value));
+        master.transforms.push_back(traits::transform(value));
+        master.styles.push_back(traits::style(value));
         const u32 transform_version = next_cache_version(master.transform_version);
         const u32 style_version = next_cache_version(master.style_version);
         reset_dirty_pages(master.transform_pages, master.transforms.size(), transform_version);
         reset_dirty_pages(master.style_pages, master.styles.size(), style_version);
         const auto tr = gpu.transforms.push_back(master.transforms.back());
         const auto sr = gpu.styles.push_back(master.styles.back());
-        if (tr & agrb::vector_result_flag_bits::buffer_reallocated) gpu.descriptor_buffer_transforms_dirty = true;
-        if (sr & agrb::vector_result_flag_bits::buffer_reallocated) gpu.descriptor_buffer_styles_dirty = true;
+        if (tr & agrb::vector_result_flags::buffer_reallocated) gpu.descriptor_buffer_transforms_dirty = true;
+        if (sr & agrb::vector_result_flags::buffer_reallocated) gpu.descriptor_buffer_styles_dirty = true;
         gpu.transform_version = transform_version;
         gpu.style_version = style_version;
         gpu.transform_pages = master.transform_pages;
@@ -134,24 +125,24 @@ namespace auik::detail
         return id;
     }
 
-    template <typename InstanceData>
-    void push_data_batch_to_instance_stream(DrawStream *stream, const void *data, u32 count, DrawDataID *out_ids,
+    template <typename instance_data>
+    void push_data_batch_to_instance_stream(draw_stream *stream, const void *data, u32 count, draw_data_id *out_ids,
                                             u32 frame_id)
     {
         if (count == 0u) return;
-        using Traits = InstanceSplitTraits<InstanceData>;
-        auto &gpu = static_cast<InstanceStream<InstanceData> *>(stream->stream_instances)[frame_id];
+        using traits = instance_split_traits<instance_data>;
+        auto &gpu = static_cast<instance_stream<instance_data> *>(stream->stream_instances)[frame_id];
         auto &master = *gpu.master;
         const u32 base = static_cast<u32>(master.transforms.size());
-        const auto *values = static_cast<const InstanceData *>(data);
+        const auto *values = static_cast<const instance_data *>(data);
         for (u32 i = 0u; i < count; ++i)
         {
-            master.transforms.push_back(Traits::transform(values[i]));
-            master.styles.push_back(Traits::style(values[i]));
+            master.transforms.push_back(traits::transform(values[i]));
+            master.styles.push_back(traits::style(values[i]));
             const auto tr = gpu.transforms.push_back(master.transforms.back());
             const auto sr = gpu.styles.push_back(master.styles.back());
-            if (tr & agrb::vector_result_flag_bits::buffer_reallocated) gpu.descriptor_buffer_transforms_dirty = true;
-            if (sr & agrb::vector_result_flag_bits::buffer_reallocated) gpu.descriptor_buffer_styles_dirty = true;
+            if (tr & agrb::vector_result_flags::buffer_reallocated) gpu.descriptor_buffer_transforms_dirty = true;
+            if (sr & agrb::vector_result_flags::buffer_reallocated) gpu.descriptor_buffer_styles_dirty = true;
         }
         const u32 transform_version = next_cache_version(master.transform_version);
         const u32 style_version = next_cache_version(master.style_version);
@@ -170,14 +161,14 @@ namespace auik::detail
         }
     }
 
-    template <typename InstanceData>
-    void update_split_instance(InstanceStream<InstanceData> &gpu, u32 id, const InstanceData &value)
+    template <typename instance_data>
+    void update_split_instance(instance_stream<instance_data> &gpu, u32 id, const instance_data &value)
     {
-        using Traits = InstanceSplitTraits<InstanceData>;
+        using traits = instance_split_traits<instance_data>;
         auto &master = *gpu.master;
         if (id >= master.transforms.size() || id >= gpu.transforms.size()) return;
-        const auto transform = Traits::transform(value);
-        const auto style = Traits::style(value);
+        const auto transform = traits::transform(value);
+        const auto style = traits::style(value);
         if (!equal_instance_transform(master.transforms[id], transform))
         {
             master.transforms[id] = transform;
@@ -187,7 +178,7 @@ namespace auik::detail
             gpu.transform_version = version;
             mark_dirty_page(gpu.transform_pages, gpu.transforms.size(), id, version);
         }
-        if (!Traits::equal(master.styles[id], style))
+        if (acul::memcmp(&master.styles[id], &style, sizeof(style)) != 0)
         {
             master.styles[id] = style;
             gpu.styles[id] = style;
@@ -198,17 +189,17 @@ namespace auik::detail
         }
     }
 
-    template <typename InstanceData>
-    void update_instance_stream_data(DrawStream *stream, DrawDataID id, const void *data, u32 frame_id)
+    template <typename instance_data>
+    void update_instance_stream_data(draw_stream *stream, draw_data_id id, const void *data, u32 frame_id)
     {
-        auto &gpu = static_cast<InstanceStream<InstanceData> *>(stream->stream_instances)[frame_id];
-        update_split_instance(gpu, id.render_id, *static_cast<const InstanceData *>(data));
+        auto &gpu = static_cast<instance_stream<instance_data> *>(stream->stream_instances)[frame_id];
+        update_split_instance(gpu, id.render_id, *static_cast<const instance_data *>(data));
     }
 
-    template <typename InstanceData>
-    void invalidate_instance_stream_data(DrawStream *stream, DrawDataID id, u32 frame_id)
+    template <typename instance_data>
+    void invalidate_instance_stream_data(draw_stream *stream, draw_data_id id, u32 frame_id)
     {
-        auto &gpu = static_cast<InstanceStream<InstanceData> *>(stream->stream_instances)[frame_id];
+        auto &gpu = static_cast<instance_stream<instance_data> *>(stream->stream_instances)[frame_id];
         auto &master = *gpu.master;
         if (id.render_id >= master.transforms.size() || id.render_id >= gpu.transforms.size()) return;
         const amal::rect invalid{{-65536.0f, -65536.0f}, {0.0f, 0.0f}};
@@ -221,17 +212,16 @@ namespace auik::detail
         mark_dirty_page(gpu.transform_pages, gpu.transforms.size(), id.render_id, version);
     }
 
-    template <typename InstanceData>
-    void update_instance_stream_data_batch(DrawStream *stream, const DrawDataID *ids, const void *data, u32 count,
+    template <typename instance_data>
+    void update_instance_stream_data_batch(draw_stream *stream, const draw_data_id *ids, const void *data, u32 count,
                                            u32 frame_id)
     {
-        auto &gpu = static_cast<InstanceStream<InstanceData> *>(stream->stream_instances)[frame_id];
-        const auto *values = static_cast<const InstanceData *>(data);
+        auto &gpu = static_cast<instance_stream<instance_data> *>(stream->stream_instances)[frame_id];
+        const auto *values = static_cast<const instance_data *>(data);
         for (u32 i = 0u; i < count; ++i) update_split_instance(gpu, ids[i].render_id, values[i]);
     }
 
-    template <typename Stream>
-    void clear_instance_stream(DrawStream *stream, u32 frame_id)
+    template <typename Stream> void clear_instance_stream(draw_stream *stream, u32 frame_id)
     {
         auto &gpu = static_cast<Stream *>(stream->stream_instances)[frame_id];
         auto &master = *gpu.master;
@@ -249,18 +239,16 @@ namespace auik::detail
         gpu.style_pages = master.style_pages;
     }
 
-    template <typename T>
-    bool resize_instance_buffer(agrb::vector<T> &buffer, size_t count, bool &descriptor_dirty)
+    template <typename T> bool resize_instance_buffer(agrb::vector<T> &buffer, size_t count, bool &descriptor_dirty)
     {
         if (buffer.size() == count) return true;
         buffer.clear();
         const auto result = buffer.resize(count);
-        if (result & agrb::vector_result_flag_bits::buffer_reallocated) descriptor_dirty = true;
-        return result & agrb::vector_result_flag_bits::success;
+        if (result & agrb::vector_result_flags::buffer_reallocated) descriptor_dirty = true;
+        return result & agrb::vector_result_flags::success;
     }
 
-    template <typename Stream>
-    void copy_instance_stream_frame_data(DrawStream *stream, u32 dst_id, u32 src_id)
+    template <typename Stream> void copy_instance_stream_frame_data(draw_stream *stream, u32 dst_id, u32 src_id)
     {
         if (dst_id == src_id) return;
         auto *frames = static_cast<Stream *>(stream->stream_instances);
@@ -285,12 +273,12 @@ namespace auik::detail
     }
 
     template <typename Stream>
-    bool sync_instance_stream_cache(DrawStream *stream, void *sync_ctx, GPUContext *gpu_context, u32 frame_id)
+    bool sync_instance_stream_cache(draw_stream *stream, void *sync_ctx, gpu_context *gpu_context, u32 frame_id)
     {
         (void)sync_ctx;
         (void)gpu_context;
         if (!stream->runtime_data) return false;
-        auto *state = static_cast<StreamSyncState *>(stream->runtime_data);
+        auto *state = static_cast<stream_sync_state *>(stream->runtime_data);
         if (state->buffer_versions[frame_id] != state->master_version)
         {
             copy_instance_stream_frame_data<Stream>(stream, frame_id, state->master_id);
@@ -301,11 +289,10 @@ namespace auik::detail
         return state->invalidation_count > 0u;
     }
 
-    template <typename Stream>
-    void destroy_instance_stream_gpu_data(DrawStream *stream)
+    template <typename Stream> void destroy_instance_stream_gpu_data(draw_stream *stream)
     {
         const u32 count = get_context().frames_in_flight;
-        InstanceMasterData<typename Stream::InstanceType> *master = nullptr;
+        instance_master_data<typename Stream::instance_type> *master = nullptr;
         for (u32 i = 0u; i < count; ++i)
         {
             auto &gpu = static_cast<Stream *>(stream->stream_instances)[i];
@@ -317,11 +304,10 @@ namespace auik::detail
         acul::release(static_cast<Stream *>(stream->stream_instances), count);
     }
 
-    template <typename Stream>
-    void *create_instance_stream_gpu_data(u32 count, GPUContext *gpu_context)
+    template <typename Stream> void *create_instance_stream_gpu_data(u32 count, gpu_context *gpu_context)
     {
         auto *data = acul::alloc_n<Stream>(count);
-        auto *master = acul::alloc<InstanceMasterData<typename Stream::InstanceType>>();
+        auto *master = acul::alloc<instance_master_data<typename Stream::instance_type>>();
         auto &device = get_agrb_device(gpu_context);
         agrb::managed_buffer buffer{.required_flags = vk::MemoryPropertyFlagBits::eHostVisible |
                                                       vk::MemoryPropertyFlagBits::eHostCoherent,
@@ -337,7 +323,7 @@ namespace auik::detail
     }
 
     template <typename Stream>
-    bool update_instance_descriptor_set(DrawStream *stream, Stream &gpu, GPUContext *gpu_context, u32 frame_id)
+    bool update_instance_descriptor_set(draw_stream *stream, Stream &gpu, gpu_context *gpu_context, u32 frame_id)
     {
         auto *pipeline = stream->pipeline;
         auto *ctx = get_agrb_context(gpu_context);

@@ -9,7 +9,7 @@
 
 namespace auik::detail
 {
-    struct TexturedVertexStreamBatchRange
+    struct textured_vertex_stream_batch_range
     {
         u32 vertex_offset = 0;
         u32 vertex_count = 0;
@@ -17,38 +17,38 @@ namespace auik::detail
         u32 index_count = 0;
     };
 
-    struct TexturedVertexBatchStyle
+    struct textured_vertex_batch_style
     {
         u32 texture_id = AUIK_INVALID_DRAW_DATA_ID;
         u32 flags = 0u;
     };
 
-    static_assert(sizeof(TexturedVertexBatchStyle) == 8u);
+    static_assert(sizeof(textured_vertex_batch_style) == 8u);
 
-    struct TexturedVertexStreamMasterData
+    struct textured_vertex_stream_master_data
     {
-        acul::vector<TexturedVertexStreamVertex> vertices;
-        acul::vector<TexturedVertexStreamIndex> indices;
+        acul::vector<textured_vertex_stream_vertex> vertices;
+        acul::vector<textured_vertex_stream_index> indices;
         acul::vector<amal::vec2> offsets;
-        acul::vector<TexturedVertexBatchStyle> styles;
-        acul::vector<TexturedVertexStreamBatchRange> batches;
+        acul::vector<textured_vertex_batch_style> styles;
+        acul::vector<textured_vertex_stream_batch_range> batches;
         u32 vertices_version = 0u;
         u32 indices_version = 0u;
         u32 offsets_version = 0u;
         u32 styles_version = 0u;
-        DirtyPageState vertices_pages;
-        DirtyPageState indices_pages;
-        DirtyPageState offsets_pages;
-        DirtyPageState styles_pages;
+        dirty_page_state vertices_pages;
+        dirty_page_state indices_pages;
+        dirty_page_state offsets_pages;
+        dirty_page_state styles_pages;
     };
 
-    struct TexturedVertexStreamGPUData
+    struct textured_vertex_stream_gpu_data
     {
-        TexturedVertexStreamMasterData *master = nullptr;
-        agrb::vector<TexturedVertexStreamVertex> vertices;
-        agrb::vector<TexturedVertexStreamIndex> indices;
+        textured_vertex_stream_master_data *master = nullptr;
+        agrb::vector<textured_vertex_stream_vertex> vertices;
+        agrb::vector<textured_vertex_stream_index> indices;
         agrb::vector<amal::vec2> offsets;
-        agrb::vector<TexturedVertexBatchStyle> styles;
+        agrb::vector<textured_vertex_batch_style> styles;
         vk::DescriptorSet descriptor_set;
         vk::Buffer descriptor_buffer_clip_rects = nullptr;
         vk::Buffer descriptor_buffer_offsets = nullptr;
@@ -57,43 +57,43 @@ namespace auik::detail
         u32 indices_version = 0u;
         u32 offsets_version = 0u;
         u32 styles_version = 0u;
-        DirtyPageState vertices_pages;
-        DirtyPageState indices_pages;
-        DirtyPageState offsets_pages;
-        DirtyPageState styles_pages;
+        dirty_page_state vertices_pages;
+        dirty_page_state indices_pages;
+        dirty_page_state offsets_pages;
+        dirty_page_state styles_pages;
         bool descriptor_buffer_offsets_dirty = true;
         bool descriptor_buffer_styles_dirty = true;
     };
 
-    static DrawDataID push_textured_vertex_stream_batch(DrawStream *stream, const TexturedVertexStreamBatchData &batch,
-                                                        u32 frame_id)
+    static draw_data_id push_textured_vertex_stream_batch(draw_stream *stream,
+                                                          const textured_vertex_stream_batch_data &batch, u32 frame_id)
     {
-        DrawDataID draw_data_id{};
+        draw_data_id draw_data_id{};
         if ((!batch.vertices && batch.vertex_count > 0) || (!batch.indices && batch.index_count > 0))
             return draw_data_id;
         if (batch.texture_id.handle == 0 || batch.texture_id.bind_slot == AUIK_INVALID_DRAW_DATA_ID)
             return draw_data_id;
 
-        auto &gpu_data = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
         const u32 batch_id = static_cast<u32>(master.batches.size());
-        TexturedVertexStreamBatchRange range{};
+        textured_vertex_stream_batch_range range{};
         range.vertex_offset = static_cast<u32>(master.vertices.size());
         range.vertex_count = batch.vertex_count;
         range.index_offset = static_cast<u32>(master.indices.size());
         range.index_count = batch.index_count;
 
         master.offsets.push_back(batch.offset);
-        master.styles.push_back(TexturedVertexBatchStyle{batch.texture_id.bind_slot, batch.flags});
+        master.styles.push_back(textured_vertex_batch_style{batch.texture_id.bind_slot, batch.flags});
         const auto offset_result = gpu_data.offsets.push_back(master.offsets.back());
         const auto style_result = gpu_data.styles.push_back(master.styles.back());
-        if (offset_result & agrb::vector_result_flag_bits::buffer_reallocated)
+        if (offset_result & agrb::vector_result_flags::buffer_reallocated)
             gpu_data.descriptor_buffer_offsets_dirty = true;
-        if (style_result & agrb::vector_result_flag_bits::buffer_reallocated)
+        if (style_result & agrb::vector_result_flags::buffer_reallocated)
             gpu_data.descriptor_buffer_styles_dirty = true;
         for (u32 i = 0; i < batch.vertex_count; ++i)
         {
-            TexturedVertexStreamVertex vertex = batch.vertices[i];
+            textured_vertex_stream_vertex vertex = batch.vertices[i];
             vertex.batch_id = static_cast<f32>(batch_id);
             master.vertices.push_back(vertex);
             gpu_data.vertices.push_back(vertex);
@@ -127,27 +127,27 @@ namespace auik::detail
         return draw_data_id;
     }
 
-    static DrawDataID push_data_to_textured_vertex_stream(DrawStream *stream, const void *data, u32 frame_id)
+    static draw_data_id push_data_to_textured_vertex_stream(draw_stream *stream, const void *data, u32 frame_id)
     {
-        return push_textured_vertex_stream_batch(stream, *static_cast<const TexturedVertexStreamBatchData *>(data),
+        return push_textured_vertex_stream_batch(stream, *static_cast<const textured_vertex_stream_batch_data *>(data),
                                                  frame_id);
     }
 
-    static void push_data_batch_to_textured_vertex_stream(DrawStream *stream, const void *data, u32 count,
-                                                          DrawDataID *out_draw_ids, u32 frame_id)
+    static void push_data_batch_to_textured_vertex_stream(draw_stream *stream, const void *data, u32 count,
+                                                          draw_data_id *out_draw_ids, u32 frame_id)
     {
         if (count == 0) return;
-        const auto *batches = static_cast<const TexturedVertexStreamBatchData *>(data);
+        const auto *batches = static_cast<const textured_vertex_stream_batch_data *>(data);
         for (u32 i = 0; i < count; ++i)
         {
-            DrawDataID draw_id = push_textured_vertex_stream_batch(stream, batches[i], frame_id);
+            draw_data_id draw_id = push_textured_vertex_stream_batch(stream, batches[i], frame_id);
             if (out_draw_ids) out_draw_ids[i] = draw_id;
         }
     }
 
-    static void update_textured_vertex_stream_batch(TexturedVertexStreamGPUData &gpu_data, u32 batch_id,
-                                                    const TexturedVertexStreamBatchRange &range,
-                                                    const TexturedVertexStreamBatchData &batch)
+    static void update_textured_vertex_stream_batch(textured_vertex_stream_gpu_data &gpu_data, u32 batch_id,
+                                                    const textured_vertex_stream_batch_range &range,
+                                                    const textured_vertex_stream_batch_data &batch)
     {
         auto &master = *gpu_data.master;
         if (batch_id < master.offsets.size() && master.offsets[batch_id] != batch.offset)
@@ -166,7 +166,7 @@ namespace auik::detail
 
         if (batch_id < master.styles.size())
         {
-            const TexturedVertexBatchStyle style{batch.texture_id.bind_slot, batch.flags};
+            const textured_vertex_batch_style style{batch.texture_id.bind_slot, batch.flags};
             const auto &current = master.styles[batch_id];
             if (current.texture_id != style.texture_id || current.flags != style.flags)
             {
@@ -181,7 +181,7 @@ namespace auik::detail
 
         for (u32 i = 0; i < batch.vertex_count; ++i)
         {
-            TexturedVertexStreamVertex vertex = batch.vertices[i];
+            textured_vertex_stream_vertex vertex = batch.vertices[i];
             vertex.batch_id = static_cast<f32>(batch_id);
             master.vertices[range.vertex_offset + i] = vertex;
             gpu_data.vertices[range.vertex_offset + i] = vertex;
@@ -206,25 +206,25 @@ namespace auik::detail
                               indices_version);
     }
 
-    static void update_textured_vertex_stream_data(DrawStream *stream, DrawDataID draw_data_id, const void *data,
+    static void update_textured_vertex_stream_data(draw_stream *stream, draw_data_id draw_data_id, const void *data,
                                                    u32 frame_id)
     {
-        auto &gpu_data = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
         if (draw_data_id.render_id >= master.batches.size()) return;
         update_textured_vertex_stream_batch(gpu_data, draw_data_id.render_id, master.batches[draw_data_id.render_id],
-                                            *static_cast<const TexturedVertexStreamBatchData *>(data));
+                                            *static_cast<const textured_vertex_stream_batch_data *>(data));
     }
 
-    static void invalidate_textured_vertex_stream_data(DrawStream *stream, DrawDataID draw_data_id, u32 frame_id)
+    static void invalidate_textured_vertex_stream_data(draw_stream *stream, draw_data_id draw_data_id, u32 frame_id)
     {
-        auto &gpu_data = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
         if (draw_data_id.render_id >= master.batches.size()) return;
         const auto &range = master.batches[draw_data_id.render_id];
         if (range.vertex_count == 0 || range.index_count == 0) return;
 
-        const TexturedVertexStreamIndex degenerate_index = range.vertex_offset;
+        const textured_vertex_stream_index degenerate_index = range.vertex_offset;
         for (u32 i = 0; i < range.index_count; ++i)
         {
             master.indices[range.index_offset + i] = degenerate_index;
@@ -238,14 +238,14 @@ namespace auik::detail
                               version);
     }
 
-    static void update_textured_vertex_stream_data_batch(DrawStream *stream, const DrawDataID *draw_data_ids,
+    static void update_textured_vertex_stream_data_batch(draw_stream *stream, const draw_data_id *draw_data_ids,
                                                          const void *data, u32 count, u32 frame_id)
     {
         if (count == 0) return;
 
-        auto &gpu_data = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
-        const auto *batches = static_cast<const TexturedVertexStreamBatchData *>(data);
+        const auto *batches = static_cast<const textured_vertex_stream_batch_data *>(data);
         for (u32 i = 0; i < count; ++i)
         {
             const u32 render_id = draw_data_ids[i].render_id;
@@ -254,9 +254,9 @@ namespace auik::detail
         }
     }
 
-    static void clear_textured_vertex_stream(DrawStream *stream, u32 frame_id)
+    static void clear_textured_vertex_stream(draw_stream *stream, u32 frame_id)
     {
-        auto &gpu_data = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
         if (!master.vertices.empty()) next_cache_version(master.vertices_version);
         if (!master.indices.empty()) next_cache_version(master.indices_version);
@@ -285,11 +285,11 @@ namespace auik::detail
         gpu_data.styles_pages = master.styles_pages;
     }
 
-    static void copy_textured_vertex_stream_frame_data(DrawStream *stream, u32 dst_frame_id, u32 src_frame_id)
+    static void copy_textured_vertex_stream_frame_data(draw_stream *stream, u32 dst_frame_id, u32 src_frame_id)
     {
         if (dst_frame_id == src_frame_id) return;
 
-        auto *frames = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances);
+        auto *frames = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances);
         auto &dst = frames[dst_frame_id];
         auto &master = *dst.master;
         const size_t vertex_count = master.vertices.size();
@@ -303,7 +303,7 @@ namespace auik::detail
         if (dst.vertices.size() != vertex_count)
         {
             dst.vertices.clear();
-            if (!(dst.vertices.resize(vertex_count) & agrb::vector_result_flag_bits::success))
+            if (!(dst.vertices.resize(vertex_count) & agrb::vector_result_flags::success))
             {
                 stream->draw_sizes[dst_frame_id] = 0u;
                 return;
@@ -312,7 +312,7 @@ namespace auik::detail
         if (dst.indices.size() != index_count)
         {
             dst.indices.clear();
-            if (!(dst.indices.resize(index_count) & agrb::vector_result_flag_bits::success))
+            if (!(dst.indices.resize(index_count) & agrb::vector_result_flags::success))
             {
                 stream->draw_sizes[dst_frame_id] = 0u;
                 return;
@@ -322,23 +322,23 @@ namespace auik::detail
         {
             dst.offsets.clear();
             const auto result = dst.offsets.resize(batch_count);
-            if (!(result & agrb::vector_result_flag_bits::success))
+            if (!(result & agrb::vector_result_flags::success))
             {
                 stream->draw_sizes[dst_frame_id] = 0u;
                 return;
             }
-            if (result & agrb::vector_result_flag_bits::buffer_reallocated) dst.descriptor_buffer_offsets_dirty = true;
+            if (result & agrb::vector_result_flags::buffer_reallocated) dst.descriptor_buffer_offsets_dirty = true;
         }
         if (dst.styles.size() != master.styles.size())
         {
             dst.styles.clear();
             const auto result = dst.styles.resize(master.styles.size());
-            if (!(result & agrb::vector_result_flag_bits::success))
+            if (!(result & agrb::vector_result_flags::success))
             {
                 stream->draw_sizes[dst_frame_id] = 0u;
                 return;
             }
-            if (result & agrb::vector_result_flag_bits::buffer_reallocated) dst.descriptor_buffer_styles_dirty = true;
+            if (result & agrb::vector_result_flags::buffer_reallocated) dst.descriptor_buffer_styles_dirty = true;
         }
 
         if (dst.vertices_version != master.vertices_version || vertices_size_changed)
@@ -359,13 +359,13 @@ namespace auik::detail
         stream->draw_sizes[dst_frame_id] = static_cast<u32>(master.batches.size());
     }
 
-    static void destroy_textured_vertex_stream_gpu_data(DrawStream *stream)
+    static void destroy_textured_vertex_stream_gpu_data(draw_stream *stream)
     {
         const u32 count = get_context().frames_in_flight;
-        TexturedVertexStreamMasterData *master = nullptr;
+        textured_vertex_stream_master_data *master = nullptr;
         for (u32 i = 0; i < count; ++i)
         {
-            auto &gpu_data = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances)[i];
+            auto &gpu_data = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances)[i];
             if (!master) master = gpu_data.master;
             gpu_data.vertices.destroy();
             gpu_data.indices.destroy();
@@ -373,14 +373,14 @@ namespace auik::detail
             gpu_data.styles.destroy();
         }
         acul::release(master);
-        auto *frames = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances);
+        auto *frames = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances);
         acul::release(frames, count);
     }
 
-    static void *create_textured_vertex_stream_gpu_data(u32 instance_count, GPUContext *gpu_context)
+    static void *create_textured_vertex_stream_gpu_data(u32 instance_count, gpu_context *gpu_context)
     {
-        auto *data = acul::alloc_n<TexturedVertexStreamGPUData>(instance_count);
-        auto *master = acul::alloc<TexturedVertexStreamMasterData>();
+        auto *data = acul::alloc_n<textured_vertex_stream_gpu_data>(instance_count);
+        auto *master = acul::alloc<textured_vertex_stream_master_data>();
         auto &device = get_agrb_device(gpu_context);
         agrb::managed_buffer vertex_buf{.required_flags = vk::MemoryPropertyFlagBits::eHostVisible |
                                                           vk::MemoryPropertyFlagBits::eHostCoherent,
@@ -405,8 +405,9 @@ namespace auik::detail
         return data;
     }
 
-    static bool update_textured_vertex_stream_descriptor_set(DrawStream *stream, TexturedVertexStreamGPUData &gpu_data,
-                                                             GPUContext *gpu_context, u32 frame_id)
+    static bool update_textured_vertex_stream_descriptor_set(draw_stream *stream,
+                                                             textured_vertex_stream_gpu_data &gpu_data,
+                                                             gpu_context *gpu_context, u32 frame_id)
     {
         auto *pipeline = stream->pipeline;
         auto *ctx = get_agrb_context(gpu_context);
@@ -446,10 +447,10 @@ namespace auik::detail
         return true;
     }
 
-    static void render_textured_vertex_stream(DrawStream *stream, void *render_ctx, GPUContext *gpu_context,
+    static void render_textured_vertex_stream(draw_stream *stream, void *render_ctx, gpu_context *gpu_context,
                                               u32 frame_id)
     {
-        auto &gpu_data = static_cast<TexturedVertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<textured_vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         if (gpu_data.indices.empty() || gpu_data.vertices.empty() || stream->draw_sizes[frame_id] == 0u) return;
         auto *ctx = get_agrb_context(gpu_context);
         if (!ctx->bindless_texture_set) return;
@@ -473,7 +474,7 @@ namespace auik::detail
         cmd.drawIndexed(static_cast<u32>(gpu_data.indices.size()), 1, 0, 0, 0, loader);
     }
 
-    void init_textured_vertex_stream_pipeline_calls(StreamGPUDispatch &dispatch)
+    void init_textured_vertex_stream_pipeline_calls(stream_gpu_dispatch &dispatch)
     {
         dispatch.push_data_to_stream = &push_data_to_textured_vertex_stream;
         dispatch.push_data_batch_to_stream = &push_data_batch_to_textured_vertex_stream;
@@ -490,7 +491,7 @@ namespace auik::detail
 
 namespace auik
 {
-    bool construct_textured_vertex_pipeline(DrawPipeline &pipeline, agrb::device &device)
+    bool construct_textured_vertex_pipeline(draw_pipeline &pipeline, agrb::device &device)
     {
         pipeline.descriptor_set_layout =
             agrb::descriptor_set_layout::builder()
@@ -515,7 +516,7 @@ namespace auik
     }
 
     bool configure_textured_vertex_pipeline(agrb::graphics_pipeline_batch::artifact &artifact,
-                                            vk::RenderPass render_pass, DrawPipeline &pipeline, agrb::device &device)
+                                            vk::RenderPass render_pass, draw_pipeline &pipeline, agrb::device &device)
     {
         auto *tmp = static_cast<agrb::graphics_pipeline_batch::artifact::custom_data_t<u32> *>(artifact.tmp);
         if (!tmp) return false;
@@ -534,14 +535,14 @@ namespace auik
         artifact.config.pipeline_layout = pipeline.layout;
         artifact.config.subpass = tmp->value;
         artifact.config.binding_descriptions = {
-            vk::VertexInputBindingDescription{0, sizeof(TexturedVertexStreamVertex), vk::VertexInputRate::eVertex}};
+            vk::VertexInputBindingDescription{0, sizeof(textured_vertex_stream_vertex), vk::VertexInputRate::eVertex}};
         artifact.config.attribute_descriptions = {
             vk::VertexInputAttributeDescription{0, 0, vk::Format::eR32G32B32A32Sfloat,
-                                                static_cast<u32>(offsetof(TexturedVertexStreamVertex, position))},
+                                                static_cast<u32>(offsetof(textured_vertex_stream_vertex, position))},
             vk::VertexInputAttributeDescription{1, 0, vk::Format::eR32G32Sfloat,
-                                                static_cast<u32>(offsetof(TexturedVertexStreamVertex, uv))},
+                                                static_cast<u32>(offsetof(textured_vertex_stream_vertex, uv))},
             vk::VertexInputAttributeDescription{2, 0, vk::Format::eR32Uint,
-                                                static_cast<u32>(offsetof(TexturedVertexStreamVertex, clip_id))}};
+                                                static_cast<u32>(offsetof(textured_vertex_stream_vertex, clip_id))}};
         artifact.config.vertex_input_info
             .setVertexBindingDescriptionCount(static_cast<u32>(artifact.config.binding_descriptions.size()))
             .setPVertexBindingDescriptions(artifact.config.binding_descriptions.data())

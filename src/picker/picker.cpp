@@ -1,6 +1,6 @@
-#include <acul/cstring.hpp>
-#include <acul/array.hpp>
 #include "picker.hpp"
+#include <acul/array.hpp>
+#include <acul/cstring.hpp>
 #include <agrb/defaults.hpp>
 #include <agrb/utils/buffer.hpp>
 #include <agrb/utils/image.hpp>
@@ -13,7 +13,7 @@ namespace auik::detail
 {
     static constexpr vk::DeviceSize AUIK_PICK_RESULT_SIZE = sizeof(u32) * 4;
 
-    void GPUPicker::create_render_pass(agrb::device &device)
+    void gpu_picker::create_render_pass(agrb::device &device)
     {
         vk::AttachmentDescription2 attachments[2];
         attachments[0]
@@ -138,7 +138,7 @@ namespace auik::detail
                vk::Result::eSuccess;
     }
 
-    bool GPUPicker::create_attachments(agrb::device &device)
+    bool gpu_picker::create_attachments(agrb::device &device)
     {
         u32 frames_in_flight = get_context().frames_in_flight;
         attachments = acul::alloc<agrb::fb_attachments>(vk::Extent2D{1, 1});
@@ -165,7 +165,7 @@ namespace auik::detail
         return agrb::create_fb_handles(this, device);
     }
 
-    bool GPUPicker::create_descriptor_resources(agrb::device &device)
+    bool gpu_picker::create_descriptor_resources(agrb::device &device)
     {
         agrb::managed_buffer buf{
             .required_flags = vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
@@ -174,7 +174,7 @@ namespace auik::detail
             .vma_usage = VMA_MEMORY_USAGE_CPU_TO_GPU};
         buf.instance_count = 1;
         const u32 frames_in_flight = get_context().frames_in_flight;
-        _rects = acul::alloc_n<PickerFrameData>(frames_in_flight);
+        _rects = acul::alloc_n<picker_frame_data>(frames_in_flight);
         for (u32 i = 0; i < frames_in_flight; ++i)
         {
             _rects[i].transforms.init(device, buf);
@@ -224,7 +224,7 @@ namespace auik::detail
         return true;
     }
 
-    bool GPUPicker::create_readback_resources(agrb::device &device)
+    bool gpu_picker::create_readback_resources(agrb::device &device)
     {
         const u32 frames_in_flight = get_context().frames_in_flight;
         _readback_buffers.resize(frames_in_flight);
@@ -252,7 +252,7 @@ namespace auik::detail
         return true;
     }
 
-    bool GPUPicker::update_descriptors(AgrbContext *ctx, u32 frame_id)
+    bool gpu_picker::update_descriptors(agrb_context *ctx, u32 frame_id)
     {
         ACUL_ASSERT(!_descriptor_sets.empty());
         ACUL_ASSERT(frame_id < _descriptor_sets.size());
@@ -289,7 +289,7 @@ namespace auik::detail
         return true;
     }
 
-    void GPUPicker::destroy(agrb::device &device)
+    void gpu_picker::destroy(agrb::device &device)
     {
         for (auto &buffer : _readback_buffers)
             if (buffer.vk_buffer) agrb::destroy_buffer(buffer, device);
@@ -325,7 +325,7 @@ namespace auik::detail
         _depth_format = vk::Format::eUndefined;
     }
 
-    bool GPUPicker::prepare(AgrbContext *context)
+    bool gpu_picker::prepare(agrb_context *context)
     {
         _device = &context->device;
         auto &device = context->device;
@@ -339,7 +339,7 @@ namespace auik::detail
         return false;
     }
 
-    bool GPUPicker::construct_pipeline(agrb::device &device, DrawPipeline &pipeline, bool bind_pipeline)
+    bool gpu_picker::construct_pipeline(agrb::device &device, draw_pipeline &pipeline, bool bind_pipeline)
     {
         if (pipeline.layout) return true;
         if (bind_pipeline) _pipeline = &pipeline;
@@ -366,8 +366,8 @@ namespace auik::detail
         return pipeline.layout != nullptr;
     }
 
-    bool GPUPicker::configure_pipeline(AgrbContext *ctx, agrb::graphics_pipeline_batch::artifact &artifact,
-                                       DrawPipeline &pipeline)
+    bool gpu_picker::configure_pipeline(agrb_context *ctx, agrb::graphics_pipeline_batch::artifact &artifact,
+                                        draw_pipeline &pipeline)
     {
         auto *tmp = static_cast<agrb::graphics_pipeline_batch::artifact::custom_data_t<u32> *>(artifact.tmp);
         ACUL_ASSERT(tmp);
@@ -408,7 +408,7 @@ namespace auik::detail
         cmd.beginRenderPass(&rp_info, vk::SubpassContents::eInline, loader);
     }
 
-    void GPUPicker::render(AgrbContext *ctx, vk::CommandBuffer *cmd)
+    void gpu_picker::render(agrb_context *ctx, vk::CommandBuffer *cmd)
     {
         auto &global_ctx = get_context();
         u32 frame_id = global_ctx.frame_id;
@@ -451,10 +451,10 @@ namespace auik::detail
         }
     }
 
-    void GPUPicker::pick(AgrbContext *ctx, u32 read_frame_id)
+    void gpu_picker::pick(agrb_context *ctx, u32 read_frame_id)
     {
         (void)ctx;
-        auto *data = static_cast<const PickValue *>(_readback_buffers[read_frame_id].mapped);
+        auto *data = static_cast<const pick_value *>(_readback_buffers[read_frame_id].mapped);
         if (!data) return;
         auto &global_ctx = get_context();
         const auto prev_hover = global_ctx.hover_id;
@@ -462,23 +462,23 @@ namespace auik::detail
         on_hover_id_updated(prev_hover, global_ctx.hover_id);
     }
 
-    u32 GPUPicker::push_hit_rect(const RectData &rect)
+    u32 gpu_picker::push_hit_rect(const rect_data &rect)
     {
         const u32 frame_id = get_context().frame_id;
         if (!is_frame_data_synced(frame_id)) sync_frame_data(frame_id);
         auto &rects = frame_rects(frame_id);
         const u32 id = static_cast<u32>(_master.transforms.size());
         _master.transforms.push_back(rect.bounds);
-        _master.styles.push_back(PickerStyleData{rect.id, rect.hit_depth, rect.depth, rect.clip_id, rect.flags});
+        _master.styles.push_back(picker_style_data{rect.id, rect.hit_depth, rect.depth, rect.clip_id, rect.flags});
         const u32 transform_version = next_cache_version(_master.transform_version);
         const u32 style_version = next_cache_version(_master.style_version);
         reset_dirty_pages(_master.transform_pages, _master.transforms.size(), transform_version);
         reset_dirty_pages(_master.style_pages, _master.styles.size(), style_version);
         const auto transform_result = rects.transforms.push_back(_master.transforms.back());
         const auto style_result = rects.styles.push_back(_master.styles.back());
-        if (transform_result & agrb::vector_result_flag_bits::buffer_reallocated)
+        if (transform_result & agrb::vector_result_flags::buffer_reallocated)
             _descriptor_buffer_transforms_dirty[frame_id] = true;
-        if (style_result & agrb::vector_result_flag_bits::buffer_reallocated)
+        if (style_result & agrb::vector_result_flags::buffer_reallocated)
             _descriptor_buffer_styles_dirty[frame_id] = true;
         rects.transform_version = transform_version;
         rects.style_version = style_version;
@@ -487,12 +487,12 @@ namespace auik::detail
         return id;
     }
 
-    void GPUPicker::update_hit_rect(u32 id, const RectData &rect)
+    void gpu_picker::update_hit_rect(u32 id, const rect_data &rect)
     {
         if (id >= _master.transforms.size()) return;
         const u32 frame_id = get_context().frame_id;
         // A frame may lag behind _master even when the incoming value equals it.
-        // Bring its pages up to date before writing an element or advancing page versions.
+        // bring its pages up to date before writing an element or advancing page versions.
         if (!is_frame_data_synced(frame_id)) sync_frame_data(frame_id);
         auto &rects = frame_rects(frame_id);
         if (id >= rects.transforms.size()) return;
@@ -507,7 +507,7 @@ namespace auik::detail
             rects.transform_version = version;
             mark_dirty_page(rects.transform_pages, rects.transforms.size(), id, version);
         }
-        const PickerStyleData style{rect.id, rect.hit_depth, rect.depth, rect.clip_id, rect.flags};
+        const picker_style_data style{rect.id, rect.hit_depth, rect.depth, rect.clip_id, rect.flags};
         auto &current_style = _master.styles[id];
         if (current_style.id != style.id || current_style.hit_depth != style.hit_depth ||
             current_style.depth != style.depth || current_style.clip_id != style.clip_id ||
@@ -522,7 +522,7 @@ namespace auik::detail
         }
     }
 
-    void GPUPicker::clear_hit_rects()
+    void gpu_picker::clear_hit_rects()
     {
         auto &rects = frame_rects(get_context().frame_id);
         if (!_master.transforms.empty()) next_cache_version(_master.transform_version);
@@ -539,14 +539,14 @@ namespace auik::detail
         rects.style_pages = _master.style_pages;
     }
 
-    void GPUPicker::copy_frame_data(u32 dst_frame_id, u32 src_frame_id)
+    void gpu_picker::copy_frame_data(u32 dst_frame_id, u32 src_frame_id)
     {
         // _master is the source; src_frame_id is only part of the backend dispatch contract.
         (void)src_frame_id;
         if (!is_frame_data_synced(dst_frame_id)) sync_frame_data(dst_frame_id);
     }
 
-    void GPUPicker::sync_frame_data(u32 dst_frame_id)
+    void gpu_picker::sync_frame_data(u32 dst_frame_id)
     {
         if (!_rects) return;
         auto &dst = frame_rects(dst_frame_id);
@@ -555,9 +555,9 @@ namespace auik::detail
         const bool style_size_changed = dst.styles.size() != _master.styles.size();
         const auto transform_result = dst.transforms.resize(count);
         const auto style_result = dst.styles.resize(_master.styles.size());
-        if (transform_result & agrb::vector_result_flag_bits::buffer_reallocated)
+        if (transform_result & agrb::vector_result_flags::buffer_reallocated)
             _descriptor_buffer_transforms_dirty[dst_frame_id] = true;
-        if (style_result & agrb::vector_result_flag_bits::buffer_reallocated)
+        if (style_result & agrb::vector_result_flags::buffer_reallocated)
             _descriptor_buffer_styles_dirty[dst_frame_id] = true;
         if (transform_size_changed || dst.transform_version != _master.transform_version)
             upload_dirty_pages(dst.transforms, _master.transforms, dst.transform_pages, _master.transform_pages,
@@ -568,7 +568,7 @@ namespace auik::detail
         dst.style_version = _master.style_version;
     }
 
-    void update_hover_id_impl(GPUContext *gpu_context, void *sync_ctx)
+    void update_hover_id_impl(gpu_context *gpu_context, void *sync_ctx)
     {
         auto &global_ctx = get_context();
         if (!check_mouse_bounds(global_ctx.io.mouse_pos, global_ctx.io.display_size))

@@ -7,7 +7,7 @@
 
 namespace auik::detail
 {
-    struct DirtyPageState
+    struct dirty_page_state
     {
         acul::vector<u32> versions;
         u32 page_size = 64u;
@@ -27,7 +27,7 @@ namespace auik::detail
         return result;
     }
 
-    inline void reset_dirty_pages(DirtyPageState &state, size_t element_count, u32 version)
+    inline void reset_dirty_pages(dirty_page_state &state, size_t element_count, u32 version)
     {
         state.page_size = dirty_page_size(element_count);
         const size_t page_count = (element_count + state.page_size - 1u) / state.page_size;
@@ -35,7 +35,7 @@ namespace auik::detail
         for (auto &page_version : state.versions) page_version = version;
     }
 
-    inline void mark_dirty_page(DirtyPageState &state, size_t element_count, size_t element_index, u32 version)
+    inline void mark_dirty_page(dirty_page_state &state, size_t element_count, size_t element_index, u32 version)
     {
         const u32 page_size = dirty_page_size(element_count);
         const size_t page_count = (element_count + page_size - 1u) / page_size;
@@ -44,7 +44,7 @@ namespace auik::detail
         else if (element_index < element_count) state.versions[element_index / page_size] = version;
     }
 
-    inline void mark_dirty_page_range(DirtyPageState &state, size_t element_count, size_t first, size_t count,
+    inline void mark_dirty_page_range(dirty_page_state &state, size_t element_count, size_t first, size_t count,
                                       u32 version)
     {
         if (count == 0u || first >= element_count) return;
@@ -68,12 +68,12 @@ namespace auik::detail
         }
         for (size_t i = 0u; i < count; ++i)
             acul::memcpy(static_cast<u8 *>(dst_buffer.mapped) + byte_offset + dst_buffer.alignment_size * i,
-                        src.data() + first + i, sizeof(T));
+                         src.data() + first + i, sizeof(T));
     }
 
     template <typename T>
-    inline void upload_dirty_pages(agrb::vector<T> &dst, const acul::vector<T> &src, DirtyPageState &dst_pages,
-                                   const DirtyPageState &src_pages, bool force_full_copy)
+    inline void upload_dirty_pages(agrb::vector<T> &dst, const acul::vector<T> &src, dirty_page_state &dst_pages,
+                                   const dirty_page_state &src_pages, bool force_full_copy)
     {
         const size_t element_count = src.size();
         if (element_count == 0u)

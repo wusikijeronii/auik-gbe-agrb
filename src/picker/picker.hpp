@@ -12,12 +12,12 @@
 
 namespace auik::detail
 {
-    struct AgrbContext;
+    struct agrb_context;
 
-    class GPUPicker final : public agrb::framebuffer
+    class gpu_picker final : public agrb::framebuffer
     {
     public:
-        GPUPicker(agrb::device &device)
+        gpu_picker(agrb::device &device)
         {
             acul::vector<vk::Format> depth_candidates(
                 {vk::Format::eX8D24UnormPack32, vk::Format::eD32Sfloat, vk::Format::eD16Unorm});
@@ -25,32 +25,31 @@ namespace auik::detail
                                                          vk::FormatFeatureFlagBits::eDepthStencilAttachment);
         }
 
-        bool prepare(AgrbContext *context);
+        bool prepare(agrb_context *context);
 
         void destroy(agrb::device &device);
-        bool construct_pipeline(agrb::device &device, DrawPipeline &pipeline, bool bind_pipeline = true);
-        bool configure_pipeline(AgrbContext *ctx, agrb::graphics_pipeline_batch::artifact &, DrawPipeline &);
+        bool construct_pipeline(agrb::device &device, draw_pipeline &pipeline, bool bind_pipeline = true);
+        bool configure_pipeline(agrb_context *ctx, agrb::graphics_pipeline_batch::artifact &, draw_pipeline &);
 
-        void render(AgrbContext *ctx, vk::CommandBuffer *cmd);
-        void pick(AgrbContext *ctx, u32 read_frame_id);
-        u32 push_hit_rect(const RectData &rect);
-        void update_hit_rect(u32 id, const RectData &rect);
+        void render(agrb_context *ctx, vk::CommandBuffer *cmd);
+        void pick(agrb_context *ctx, u32 read_frame_id);
+        u32 push_hit_rect(const rect_data &rect);
+        void update_hit_rect(u32 id, const rect_data &rect);
         void clear_hit_rects();
         void copy_frame_data(u32 dst_frame_id, u32 src_frame_id);
 
     private:
-        friend struct PickerCacheTest;
+        friend struct picker_cache_test;
         inline bool is_frame_data_synced(u32 frame_id) const
         {
             if (!_rects) return true;
             const auto &frame = _rects[frame_id];
-            return frame.transform_version == _master.transform_version &&
-                   frame.style_version == _master.style_version;
+            return frame.transform_version == _master.transform_version && frame.style_version == _master.style_version;
         }
         void sync_frame_data(u32 frame_id);
-        struct PickerStyleData
+        struct picker_style_data
         {
-            ElementID id{};
+            element_id id{};
             f32 hit_depth = 0.0f;
             f32 depth = 0.0f;
             u16 clip_id = 0xFFFFu;
@@ -58,31 +57,31 @@ namespace auik::detail
         };
 
         static_assert(sizeof(amal::rect) == 16u);
-        static_assert(sizeof(PickerStyleData) == 24u);
+        static_assert(sizeof(picker_style_data) == 24u);
 
-        struct PickerFrameData
+        struct picker_frame_data
         {
             agrb::vector<amal::rect> transforms;
-            agrb::vector<PickerStyleData> styles;
+            agrb::vector<picker_style_data> styles;
             u32 transform_version = 0u;
             u32 style_version = 0u;
-            DirtyPageState transform_pages;
-            DirtyPageState style_pages;
+            dirty_page_state transform_pages;
+            dirty_page_state style_pages;
         };
 
-        struct PickerMasterData
+        struct picker_master_data
         {
-            // Keep picker comparisons in cached CPU memory; mapped frame buffers remain write-only.
+            // keep picker comparisons in cached CPU memory; mapped frame buffers remain write-only.
             acul::vector<amal::rect> transforms;
-            acul::vector<PickerStyleData> styles;
+            acul::vector<picker_style_data> styles;
             u32 transform_version = 0u;
             u32 style_version = 0u;
-            DirtyPageState transform_pages;
-            DirtyPageState style_pages;
+            dirty_page_state transform_pages;
+            dirty_page_state style_pages;
         };
 
         agrb::device *_device = nullptr;
-        struct PickValue
+        struct pick_value
         {
             u32 widget_id = 0;
             u32 tag_id = 0;
@@ -90,10 +89,10 @@ namespace auik::detail
             u32 reserved = 0;
         };
 
-        DrawPipeline *_pipeline = nullptr;
+        draw_pipeline *_pipeline = nullptr;
         vk::Format _depth_format = vk::Format::eUndefined;
-        PickerFrameData *_rects = nullptr;
-        PickerMasterData _master;
+        picker_frame_data *_rects = nullptr;
+        picker_master_data _master;
         acul::shared_ptr<agrb::descriptor_set_layout> _descriptor_set_layout = nullptr;
         acul::vector<vk::DescriptorSet> _descriptor_sets;
         acul::vector<vk::Buffer> _descriptor_buffer_transforms;
@@ -107,13 +106,13 @@ namespace auik::detail
         bool create_attachments(agrb::device &device);
         bool create_descriptor_resources(agrb::device &device);
         bool create_readback_resources(agrb::device &device);
-        bool update_descriptors(AgrbContext *ctx, u32 frame_id);
-        inline PickerFrameData &frame_rects(u32 frame_id)
+        bool update_descriptors(agrb_context *ctx, u32 frame_id);
+        inline picker_frame_data &frame_rects(u32 frame_id)
         {
             ACUL_ASSERT(_rects);
             return _rects[frame_id];
         }
     };
 
-    void update_hover_id_impl(GPUContext *, void *);
+    void update_hover_id_impl(gpu_context *, void *);
 } // namespace auik::detail

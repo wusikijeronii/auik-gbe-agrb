@@ -9,7 +9,7 @@
 
 namespace auik::detail
 {
-    struct VertexStreamBatchRange
+    struct vertex_stream_batch_range
     {
         u32 vertex_offset = 0;
         u32 vertex_count = 0;
@@ -17,25 +17,25 @@ namespace auik::detail
         u32 index_count = 0;
     };
 
-    struct VertexStreamMasterData
+    struct vertex_stream_master_data
     {
-        acul::vector<VertexStreamVertex> vertices;
-        acul::vector<VertexStreamIndex> indices;
+        acul::vector<vertex_stream_vertex> vertices;
+        acul::vector<vertex_stream_index> indices;
         acul::vector<amal::vec2> offsets;
-        acul::vector<VertexStreamBatchRange> batches;
+        acul::vector<vertex_stream_batch_range> batches;
         u32 vertices_version = 0u;
         u32 indices_version = 0u;
         u32 offsets_version = 0u;
-        DirtyPageState vertices_pages;
-        DirtyPageState indices_pages;
-        DirtyPageState offsets_pages;
+        dirty_page_state vertices_pages;
+        dirty_page_state indices_pages;
+        dirty_page_state offsets_pages;
     };
 
-    struct VertexStreamGPUData
+    struct vertex_stream_gpu_data
     {
-        VertexStreamMasterData *master = nullptr;
-        agrb::vector<VertexStreamVertex> vertices;
-        agrb::vector<VertexStreamIndex> indices;
+        vertex_stream_master_data *master = nullptr;
+        agrb::vector<vertex_stream_vertex> vertices;
+        agrb::vector<vertex_stream_index> indices;
         agrb::vector<amal::vec2> offsets;
         vk::DescriptorSet descriptor_set;
         vk::Buffer descriptor_buffer_clip_rects = nullptr;
@@ -43,22 +43,23 @@ namespace auik::detail
         u32 vertices_version = 0u;
         u32 indices_version = 0u;
         u32 offsets_version = 0u;
-        DirtyPageState vertices_pages;
-        DirtyPageState indices_pages;
-        DirtyPageState offsets_pages;
+        dirty_page_state vertices_pages;
+        dirty_page_state indices_pages;
+        dirty_page_state offsets_pages;
         bool descriptor_buffer_offsets_dirty = true;
     };
 
-    static DrawDataID push_vertex_stream_batch(DrawStream *stream, const VertexStreamBatchData &batch, u32 frame_id)
+    static draw_data_id push_vertex_stream_batch(draw_stream *stream, const vertex_stream_batch_data &batch,
+                                                 u32 frame_id)
     {
-        DrawDataID draw_data_id{};
+        draw_data_id draw_data_id{};
         if ((!batch.vertices && batch.vertex_count > 0) || (!batch.indices && batch.index_count > 0))
             return draw_data_id;
 
-        auto &gpu_data = static_cast<VertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
         const u32 batch_id = static_cast<u32>(master.batches.size());
-        VertexStreamBatchRange range{};
+        vertex_stream_batch_range range{};
         range.vertex_offset = static_cast<u32>(master.vertices.size());
         range.vertex_count = batch.vertex_count;
         range.index_offset = static_cast<u32>(master.indices.size());
@@ -66,11 +67,11 @@ namespace auik::detail
 
         master.offsets.push_back(batch.offset);
         const auto offset_result = gpu_data.offsets.push_back(master.offsets.back());
-        if (offset_result & agrb::vector_result_flag_bits::buffer_reallocated)
+        if (offset_result & agrb::vector_result_flags::buffer_reallocated)
             gpu_data.descriptor_buffer_offsets_dirty = true;
         for (u32 i = 0; i < batch.vertex_count; ++i)
         {
-            VertexStreamVertex vertex = batch.vertices[i];
+            vertex_stream_vertex vertex = batch.vertices[i];
             vertex.batch_id = static_cast<f32>(batch_id);
             master.vertices.push_back(vertex);
             gpu_data.vertices.push_back(vertex);
@@ -100,25 +101,26 @@ namespace auik::detail
         return draw_data_id;
     }
 
-    static DrawDataID push_data_to_vertex_stream(DrawStream *stream, const void *data, u32 frame_id)
+    static draw_data_id push_data_to_vertex_stream(draw_stream *stream, const void *data, u32 frame_id)
     {
-        return push_vertex_stream_batch(stream, *static_cast<const VertexStreamBatchData *>(data), frame_id);
+        return push_vertex_stream_batch(stream, *static_cast<const vertex_stream_batch_data *>(data), frame_id);
     }
 
-    static void push_data_batch_to_vertex_stream(DrawStream *stream, const void *data, u32 count,
-                                                 DrawDataID *out_draw_ids, u32 frame_id)
+    static void push_data_batch_to_vertex_stream(draw_stream *stream, const void *data, u32 count,
+                                                 draw_data_id *out_draw_ids, u32 frame_id)
     {
         if (count == 0) return;
-        const auto *batches = static_cast<const VertexStreamBatchData *>(data);
+        const auto *batches = static_cast<const vertex_stream_batch_data *>(data);
         for (u32 i = 0; i < count; ++i)
         {
-            DrawDataID draw_id = push_vertex_stream_batch(stream, batches[i], frame_id);
+            draw_data_id draw_id = push_vertex_stream_batch(stream, batches[i], frame_id);
             if (out_draw_ids) out_draw_ids[i] = draw_id;
         }
     }
 
-    static void update_vertex_stream_batch(VertexStreamGPUData &gpu_data, u32 batch_id,
-                                           const VertexStreamBatchRange &range, const VertexStreamBatchData &batch)
+    static void update_vertex_stream_batch(vertex_stream_gpu_data &gpu_data, u32 batch_id,
+                                           const vertex_stream_batch_range &range,
+                                           const vertex_stream_batch_data &batch)
     {
         auto &master = *gpu_data.master;
         if (batch_id < master.offsets.size() && master.offsets[batch_id] != batch.offset)
@@ -136,7 +138,7 @@ namespace auik::detail
 
         for (u32 i = 0; i < batch.vertex_count; ++i)
         {
-            VertexStreamVertex vertex = batch.vertices[i];
+            vertex_stream_vertex vertex = batch.vertices[i];
             vertex.batch_id = static_cast<f32>(batch_id);
             master.vertices[range.vertex_offset + i] = vertex;
             gpu_data.vertices[range.vertex_offset + i] = vertex;
@@ -161,24 +163,25 @@ namespace auik::detail
                               indices_version);
     }
 
-    static void update_vertex_stream_data(DrawStream *stream, DrawDataID draw_data_id, const void *data, u32 frame_id)
+    static void update_vertex_stream_data(draw_stream *stream, draw_data_id draw_data_id, const void *data,
+                                          u32 frame_id)
     {
-        auto &gpu_data = static_cast<VertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
         if (draw_data_id.render_id >= master.batches.size()) return;
         update_vertex_stream_batch(gpu_data, draw_data_id.render_id, master.batches[draw_data_id.render_id],
-                                   *static_cast<const VertexStreamBatchData *>(data));
+                                   *static_cast<const vertex_stream_batch_data *>(data));
     }
 
-    static void invalidate_vertex_stream_data(DrawStream *stream, DrawDataID draw_data_id, u32 frame_id)
+    static void invalidate_vertex_stream_data(draw_stream *stream, draw_data_id draw_data_id, u32 frame_id)
     {
-        auto &gpu_data = static_cast<VertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
         if (draw_data_id.render_id >= master.batches.size()) return;
         const auto &range = master.batches[draw_data_id.render_id];
         if (range.vertex_count == 0 || range.index_count == 0) return;
 
-        const VertexStreamIndex degenerate_index = range.vertex_offset;
+        const vertex_stream_index degenerate_index = range.vertex_offset;
         for (u32 i = 0; i < range.index_count; ++i)
         {
             master.indices[range.index_offset + i] = degenerate_index;
@@ -192,14 +195,14 @@ namespace auik::detail
                               version);
     }
 
-    static void update_vertex_stream_data_batch(DrawStream *stream, const DrawDataID *draw_data_ids, const void *data,
-                                                u32 count, u32 frame_id)
+    static void update_vertex_stream_data_batch(draw_stream *stream, const draw_data_id *draw_data_ids,
+                                                const void *data, u32 count, u32 frame_id)
     {
         if (count == 0) return;
 
-        auto &gpu_data = static_cast<VertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
-        const auto *batches = static_cast<const VertexStreamBatchData *>(data);
+        const auto *batches = static_cast<const vertex_stream_batch_data *>(data);
         for (u32 i = 0; i < count; ++i)
         {
             const u32 render_id = draw_data_ids[i].render_id;
@@ -208,9 +211,9 @@ namespace auik::detail
         }
     }
 
-    static void clear_vertex_stream(DrawStream *stream, u32 frame_id)
+    static void clear_vertex_stream(draw_stream *stream, u32 frame_id)
     {
-        auto &gpu_data = static_cast<VertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         auto &master = *gpu_data.master;
         if (!master.vertices.empty()) next_cache_version(master.vertices_version);
         if (!master.indices.empty()) next_cache_version(master.indices_version);
@@ -233,11 +236,11 @@ namespace auik::detail
         gpu_data.offsets_pages = master.offsets_pages;
     }
 
-    static void copy_vertex_stream_frame_data(DrawStream *stream, u32 dst_frame_id, u32 src_frame_id)
+    static void copy_vertex_stream_frame_data(draw_stream *stream, u32 dst_frame_id, u32 src_frame_id)
     {
         if (dst_frame_id == src_frame_id) return;
 
-        auto *frames = static_cast<VertexStreamGPUData *>(stream->stream_instances);
+        auto *frames = static_cast<vertex_stream_gpu_data *>(stream->stream_instances);
         auto &dst = frames[dst_frame_id];
         auto &master = *dst.master;
         const size_t vertex_count = master.vertices.size();
@@ -250,7 +253,7 @@ namespace auik::detail
         if (dst.vertices.size() != vertex_count)
         {
             dst.vertices.clear();
-            if (!(dst.vertices.resize(vertex_count) & agrb::vector_result_flag_bits::success))
+            if (!(dst.vertices.resize(vertex_count) & agrb::vector_result_flags::success))
             {
                 stream->draw_sizes[dst_frame_id] = 0u;
                 return;
@@ -259,7 +262,7 @@ namespace auik::detail
         if (dst.indices.size() != index_count)
         {
             dst.indices.clear();
-            if (!(dst.indices.resize(index_count) & agrb::vector_result_flag_bits::success))
+            if (!(dst.indices.resize(index_count) & agrb::vector_result_flags::success))
             {
                 stream->draw_sizes[dst_frame_id] = 0u;
                 return;
@@ -269,12 +272,12 @@ namespace auik::detail
         {
             dst.offsets.clear();
             const auto offset_result = dst.offsets.resize(offset_count);
-            if (!(offset_result & agrb::vector_result_flag_bits::success))
+            if (!(offset_result & agrb::vector_result_flags::success))
             {
                 stream->draw_sizes[dst_frame_id] = 0u;
                 return;
             }
-            if (offset_result & agrb::vector_result_flag_bits::buffer_reallocated)
+            if (offset_result & agrb::vector_result_flags::buffer_reallocated)
                 dst.descriptor_buffer_offsets_dirty = true;
         }
 
@@ -293,27 +296,27 @@ namespace auik::detail
         stream->draw_sizes[dst_frame_id] = static_cast<u32>(master.batches.size());
     }
 
-    static void destroy_vertex_stream_gpu_data(DrawStream *stream)
+    static void destroy_vertex_stream_gpu_data(draw_stream *stream)
     {
         const u32 count = get_context().frames_in_flight;
-        VertexStreamMasterData *master = nullptr;
+        vertex_stream_master_data *master = nullptr;
         for (u32 i = 0; i < count; ++i)
         {
-            auto &gpu_data = static_cast<VertexStreamGPUData *>(stream->stream_instances)[i];
+            auto &gpu_data = static_cast<vertex_stream_gpu_data *>(stream->stream_instances)[i];
             if (!master) master = gpu_data.master;
             gpu_data.vertices.destroy();
             gpu_data.indices.destroy();
             gpu_data.offsets.destroy();
         }
         acul::release(master);
-        auto *frames = static_cast<VertexStreamGPUData *>(stream->stream_instances);
+        auto *frames = static_cast<vertex_stream_gpu_data *>(stream->stream_instances);
         acul::release(frames, count);
     }
 
-    static void *create_vertex_stream_gpu_data(u32 instance_count, GPUContext *gpu_context)
+    static void *create_vertex_stream_gpu_data(u32 instance_count, gpu_context *gpu_context)
     {
-        auto *data = acul::alloc_n<VertexStreamGPUData>(instance_count);
-        auto *master = acul::alloc<VertexStreamMasterData>();
+        auto *data = acul::alloc_n<vertex_stream_gpu_data>(instance_count);
+        auto *master = acul::alloc<vertex_stream_master_data>();
         auto &device = get_agrb_device(gpu_context);
         agrb::managed_buffer vertex_buf{.required_flags = vk::MemoryPropertyFlagBits::eHostVisible |
                                                           vk::MemoryPropertyFlagBits::eHostCoherent,
@@ -337,8 +340,8 @@ namespace auik::detail
         return data;
     }
 
-    static bool update_vertex_stream_descriptor_set(DrawStream *stream, VertexStreamGPUData &gpu_data,
-                                                    GPUContext *gpu_context, u32 frame_id)
+    static bool update_vertex_stream_descriptor_set(draw_stream *stream, vertex_stream_gpu_data &gpu_data,
+                                                    gpu_context *gpu_context, u32 frame_id)
     {
         auto *pipeline = stream->pipeline;
         auto *ctx = get_agrb_context(gpu_context);
@@ -372,9 +375,9 @@ namespace auik::detail
         return true;
     }
 
-    static void render_vertex_stream(DrawStream *stream, void *render_ctx, GPUContext *gpu_context, u32 frame_id)
+    static void render_vertex_stream(draw_stream *stream, void *render_ctx, gpu_context *gpu_context, u32 frame_id)
     {
-        auto &gpu_data = static_cast<VertexStreamGPUData *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<vertex_stream_gpu_data *>(stream->stream_instances)[frame_id];
         if (gpu_data.indices.empty() || gpu_data.vertices.empty()) return;
         if (!update_vertex_stream_descriptor_set(stream, gpu_data, gpu_context, frame_id)) return;
 
@@ -394,7 +397,7 @@ namespace auik::detail
         cmd.drawIndexed(static_cast<u32>(gpu_data.indices.size()), 1, 0, 0, 0, loader);
     }
 
-    void init_vertex_stream_pipeline_calls(StreamGPUDispatch &dispatch)
+    void init_vertex_stream_pipeline_calls(stream_gpu_dispatch &dispatch)
     {
         dispatch.push_data_to_stream = &push_data_to_vertex_stream;
         dispatch.push_data_batch_to_stream = &push_data_batch_to_vertex_stream;
@@ -411,7 +414,7 @@ namespace auik::detail
 
 namespace auik
 {
-    bool construct_vertex_pipeline(DrawPipeline &pipeline, agrb::device &device)
+    bool construct_vertex_pipeline(draw_pipeline &pipeline, agrb::device &device)
     {
         pipeline.descriptor_set_layout =
             agrb::descriptor_set_layout::builder()
@@ -432,7 +435,7 @@ namespace auik
     }
 
     bool configure_vertex_pipeline(agrb::graphics_pipeline_batch::artifact &artifact, vk::RenderPass render_pass,
-                                   DrawPipeline &pipeline, agrb::device &device)
+                                   draw_pipeline &pipeline, agrb::device &device)
     {
         auto *tmp = static_cast<agrb::graphics_pipeline_batch::artifact::custom_data_t<u32> *>(artifact.tmp);
         if (!tmp) return false;
@@ -451,12 +454,12 @@ namespace auik
         artifact.config.pipeline_layout = pipeline.layout;
         artifact.config.subpass = tmp->value;
         artifact.config.binding_descriptions = {
-            vk::VertexInputBindingDescription{0, sizeof(VertexStreamVertex), vk::VertexInputRate::eVertex}};
+            vk::VertexInputBindingDescription{0, sizeof(vertex_stream_vertex), vk::VertexInputRate::eVertex}};
         artifact.config.attribute_descriptions = {
             vk::VertexInputAttributeDescription{0, 0, vk::Format::eR32G32B32A32Sfloat,
-                                                static_cast<u32>(offsetof(VertexStreamVertex, position))},
+                                                static_cast<u32>(offsetof(vertex_stream_vertex, position))},
             vk::VertexInputAttributeDescription{1, 0, vk::Format::eR32G32Uint,
-                                                static_cast<u32>(offsetof(VertexStreamVertex, color))}};
+                                                static_cast<u32>(offsetof(vertex_stream_vertex, color))}};
         artifact.config.vertex_input_info
             .setVertexBindingDescriptionCount(static_cast<u32>(artifact.config.binding_descriptions.size()))
             .setPVertexBindingDescriptions(artifact.config.binding_descriptions.data())

@@ -7,12 +7,12 @@
 
 namespace auik::detail
 {
-    using QuadsStream = InstanceStream<QuadsInstanceData>;
+    using quads_stream = instance_stream<quads_instance_data>;
 
-    void render_quads_stream(DrawStream *stream, void *render_ctx, GPUContext *gpu_context, u32 frame_id)
+    void render_quads_stream(draw_stream *stream, void *render_ctx, gpu_context *gpu_context, u32 frame_id)
     {
         if (stream->draw_sizes[frame_id] == 0) return;
-        auto &gpu_data = static_cast<QuadsStream *>(stream->stream_instances)[frame_id];
+        auto &gpu_data = static_cast<quads_stream *>(stream->stream_instances)[frame_id];
         if (!update_instance_descriptor_set(stream, gpu_data, gpu_context, frame_id)) return;
         auto *pipeline = stream->pipeline;
         auto &device = get_agrb_device(gpu_context);
@@ -26,26 +26,26 @@ namespace auik::detail
         cmd.draw(6, stream->draw_sizes[frame_id], 0, 0, loader);
     }
 
-    void init_quads_pipeline_calls(StreamGPUDispatch &dispatch)
+    void init_quads_pipeline_calls(stream_gpu_dispatch &dispatch)
     {
-        dispatch.push_data_to_stream = &push_data_to_instance_stream<QuadsInstanceData>;
-        dispatch.push_data_batch_to_stream = &push_data_batch_to_instance_stream<QuadsInstanceData>;
-        dispatch.update_stream_data = &update_instance_stream_data<QuadsInstanceData>;
-        dispatch.update_stream_data_batch = &update_instance_stream_data_batch<QuadsInstanceData>;
-        dispatch.invalidate_stream_data = &invalidate_instance_stream_data<QuadsInstanceData>;
-        dispatch.clear_stream = &clear_instance_stream<QuadsStream>;
-        dispatch.copy_stream_frame_data = &copy_instance_stream_frame_data<QuadsStream>;
-        dispatch.sync_stream_cache = &sync_instance_stream_cache<QuadsStream>;
+        dispatch.push_data_to_stream = &push_data_to_instance_stream<quads_instance_data>;
+        dispatch.push_data_batch_to_stream = &push_data_batch_to_instance_stream<quads_instance_data>;
+        dispatch.update_stream_data = &update_instance_stream_data<quads_instance_data>;
+        dispatch.update_stream_data_batch = &update_instance_stream_data_batch<quads_instance_data>;
+        dispatch.invalidate_stream_data = &invalidate_instance_stream_data<quads_instance_data>;
+        dispatch.clear_stream = &clear_instance_stream<quads_stream>;
+        dispatch.copy_stream_frame_data = &copy_instance_stream_frame_data<quads_stream>;
+        dispatch.sync_stream_cache = &sync_instance_stream_cache<quads_stream>;
         dispatch.render_stream = &render_quads_stream;
-        dispatch.create_stream_gpu_data = &create_instance_stream_gpu_data<QuadsStream>;
-        dispatch.destroy_stream_gpu_data = &destroy_instance_stream_gpu_data<QuadsStream>;
+        dispatch.create_stream_gpu_data = &create_instance_stream_gpu_data<quads_stream>;
+        dispatch.destroy_stream_gpu_data = &destroy_instance_stream_gpu_data<quads_stream>;
     }
 
 } // namespace auik::detail
 
 namespace auik
 {
-    bool construct_quads_pipeline(DrawPipeline &pipeline, agrb::device &device)
+    bool construct_quads_pipeline(draw_pipeline &pipeline, agrb::device &device)
     {
         pipeline.descriptor_set_layout =
             agrb::descriptor_set_layout::builder()
@@ -67,7 +67,7 @@ namespace auik
     }
 
     bool configure_quads_pipeline(agrb::graphics_pipeline_batch::artifact &artifact, vk::RenderPass render_pass,
-                                  DrawPipeline &pipeline, agrb::device &device)
+                                  draw_pipeline &pipeline, agrb::device &device)
     {
         auto *tmp = static_cast<agrb::graphics_pipeline_batch::artifact::custom_data_t<u32> *>(artifact.tmp);
         if (!tmp) return false;

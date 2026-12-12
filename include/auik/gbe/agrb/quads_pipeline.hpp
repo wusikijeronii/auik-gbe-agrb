@@ -1,12 +1,12 @@
 #pragma once
 
-#include "agrb.hpp"
 #include <agrb/pipeline.hpp>
+#include "agrb.hpp"
 
 namespace auik
 {
-    AUIK_GBE_AGRB_EXPORT bool construct_quads_pipeline(DrawPipeline &pipeline, agrb::device &device);
+    AUIK_GBE_AGRB_EXPORT bool construct_quads_pipeline(draw_pipeline &pipeline, agrb::device &device);
     AUIK_GBE_AGRB_EXPORT bool configure_quads_pipeline(agrb::graphics_pipeline_batch::artifact &artifact,
-                                             vk::RenderPass render_pass, DrawPipeline &pipeline,
-                                             agrb::device &device);
-}
+                                                       vk::RenderPass render_pass, draw_pipeline &pipeline,
+                                                       agrb::device &device);
+} // namespace auik

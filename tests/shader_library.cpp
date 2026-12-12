@@ -1,13 +1,13 @@
 #include <acul/exception/exception.hpp>
-#include <auik/gbe/agrb/agrb.hpp>
-#include <auik/detail/gpu_context.hpp>
 #include <acul/io/path.hpp>
+#include <auik/detail/gpu_context.hpp>
+#include <auik/gbe/agrb/agrb.hpp>
 
 int main(int argc, char **argv)
 {
     ACUL_ASSERT(argc == 4);
     agrb::init_library();
-    umbf::registry::HashResolver resolver;
+    umbf::registry::hashmap_resolver resolver;
     umbf::insert_default_segment_codecs(resolver);
     resolver.block_streams[static_cast<u32>(AGRB_SIGN_ID_SHADER)] = &agrb::streams::shader;
     auto *previous = umbf::registry::resolver;

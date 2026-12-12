@@ -19,10 +19,10 @@ namespace auik
 {
     namespace detail
     {
-        void init_quads_pipeline_calls(StreamGPUDispatch &dispatch);
-        void init_textures_pipeline_calls(StreamGPUDispatch &dispatch);
-        void init_vertex_stream_pipeline_calls(StreamGPUDispatch &dispatch);
-        void init_textured_vertex_stream_pipeline_calls(StreamGPUDispatch &dispatch);
+        void init_quads_pipeline_calls(stream_gpu_dispatch &dispatch);
+        void init_textures_pipeline_calls(stream_gpu_dispatch &dispatch);
+        void init_vertex_stream_pipeline_calls(stream_gpu_dispatch &dispatch);
+        void init_textured_vertex_stream_pipeline_calls(stream_gpu_dispatch &dispatch);
 
         static bool create_text_atlas_sampler(agrb::texture &texture, agrb::device &device)
         {
@@ -73,13 +73,13 @@ namespace auik
         static inline u64 image_view_to_handle(vk::ImageView image_view)
         {
             const VkImageView raw_view = image_view;
-            static_assert(sizeof(VkImageView) <= sizeof(u64), "Image view handle doesn't fit into u64");
+            static_assert(sizeof(VkImageView) <= sizeof(u64), "image view handle doesn't fit into u64");
             if constexpr (acul::is_pointer_v<VkImageView>)
                 return static_cast<u64>(reinterpret_cast<uintptr_t>(raw_view));
             else return reinterpret_cast<u64>(raw_view);
         }
 
-        static bool ensure_bindless_texture_table(AgrbContext *ctx)
+        static bool ensure_bindless_texture_table(agrb_context *ctx)
         {
             ACUL_ASSERT(ctx && ctx->descriptor_pool);
             if (!ctx->bindless_texture_layout)
@@ -98,7 +98,7 @@ namespace auik
             return true;
         }
 
-        static bool rewrite_bindless_texture_table(AgrbContext *ctx)
+        static bool rewrite_bindless_texture_table(agrb_context *ctx)
         {
             if (!ensure_bindless_texture_table(ctx)) return false;
 
@@ -122,7 +122,7 @@ namespace auik
             return true;
         }
 
-        static inline agrb::vector<amal::vec4> &get_current_clip_rects(AgrbContext *ctx)
+        static inline agrb::vector<amal::vec4> &get_current_clip_rects(agrb_context *ctx)
         {
             ACUL_ASSERT(ctx && ctx->clip_rects);
             const u32 frame_id = get_context().frame_id;
@@ -130,14 +130,14 @@ namespace auik
             return ctx->clip_rects[frame_id];
         }
 
-        static inline void mark_clip_rects_reallocated(AgrbContext *ctx, u32 frame_id)
+        static inline void mark_clip_rects_reallocated(agrb_context *ctx, u32 frame_id)
         {
             ACUL_ASSERT(ctx && ctx->clip_rects_reallocated);
             ACUL_ASSERT(frame_id < get_context().frames_in_flight);
             ctx->clip_rects_reallocated[frame_id] = true;
         }
 
-        static void clear_clip_rects_reallocated_impl(GPUContext *gpu_context, u32 frame_id)
+        static void clear_clip_rects_reallocated_impl(gpu_context *gpu_context, u32 frame_id)
         {
             auto *ctx = get_agrb_context(gpu_context);
             if (!ctx->clip_rects_reallocated) return;
@@ -145,24 +145,24 @@ namespace auik
             ctx->clip_rects_reallocated[frame_id] = false;
         }
 
-        static u16 push_clip_rect(GPUContext *gpu_context, const amal::vec4 &rect)
+        static u16 push_clip_rect(gpu_context *gpu_context, const amal::vec4 &rect)
         {
             auto *ctx = get_agrb_context(gpu_context);
             auto &clip_rects = get_current_clip_rects(ctx);
             const u32 id = static_cast<u32>(ctx->clip_rects_master.size());
-            ACUL_ASSERT(id < 0xFFFFu && "Clip rect limit exceeded (u16)");
+            ACUL_ASSERT(id < 0xFFFFu && "clip rect limit exceeded (u16)");
             ctx->clip_rects_master.push_back(rect);
             const u32 version = next_cache_version(ctx->clip_rects_master_version);
             reset_dirty_pages(ctx->clip_rects_master_pages, ctx->clip_rects_master.size(), version);
             const auto result = clip_rects.push_back(rect);
-            if (result & agrb::vector_result_flag_bits::buffer_reallocated)
+            if (result & agrb::vector_result_flags::buffer_reallocated)
                 mark_clip_rects_reallocated(ctx, get_context().frame_id);
             ctx->clip_rects_versions[get_context().frame_id] = version;
             ctx->clip_rects_pages[get_context().frame_id] = ctx->clip_rects_master_pages;
             return static_cast<u16>(id);
         }
 
-        static void update_clip_rect(GPUContext *gpu_context, u16 clip_id, const amal::vec4 &rect)
+        static void update_clip_rect(gpu_context *gpu_context, u16 clip_id, const amal::vec4 &rect)
         {
             auto *ctx = get_agrb_context(gpu_context);
             auto &clip_rects = get_current_clip_rects(ctx);
@@ -170,7 +170,7 @@ namespace auik
             if (clip_id >= clip_rects.size())
             {
                 const auto result = clip_rects.resize(static_cast<u32>(clip_id) + 1u);
-                if (result & agrb::vector_result_flag_bits::buffer_reallocated)
+                if (result & agrb::vector_result_flags::buffer_reallocated)
                     mark_clip_rects_reallocated(ctx, get_context().frame_id);
             }
             if (ctx->clip_rects_master[clip_id] == rect) return;
@@ -182,7 +182,7 @@ namespace auik
             mark_dirty_page(ctx->clip_rects_pages[get_context().frame_id], clip_rects.size(), clip_id, version);
         }
 
-        static void reset_clip_rects(GPUContext *gpu_context)
+        static void reset_clip_rects(gpu_context *gpu_context)
         {
             auto *ctx = get_agrb_context(gpu_context);
             if (!ctx->clip_rects_master.empty()) next_cache_version(ctx->clip_rects_master_version);
@@ -193,14 +193,14 @@ namespace auik
             ctx->clip_rects_pages[get_context().frame_id] = ctx->clip_rects_master_pages;
         }
 
-        static amal::vec4 *get_clip_rect(GPUContext *gpu_context, u16 clip_id)
+        static amal::vec4 *get_clip_rect(gpu_context *gpu_context, u16 clip_id)
         {
             auto *ctx = get_agrb_context(gpu_context);
             if (clip_id >= ctx->clip_rects_master.size()) return nullptr;
             return &ctx->clip_rects_master[clip_id];
         }
 
-        static void copy_clip_rects_frame_impl(GPUContext *gpu_context, u32 dst_frame_id, u32 src_frame_id)
+        static void copy_clip_rects_frame_impl(gpu_context *gpu_context, u32 dst_frame_id, u32 src_frame_id)
         {
             auto *ctx = get_agrb_context(gpu_context);
             ACUL_ASSERT(ctx->clip_rects);
@@ -217,7 +217,7 @@ namespace auik
             }
             const bool size_changed = dst.size() != src_size;
             const auto result = dst.resize(src_size);
-            if (result & agrb::vector_result_flag_bits::buffer_reallocated)
+            if (result & agrb::vector_result_flags::buffer_reallocated)
                 mark_clip_rects_reallocated(ctx, dst_frame_id);
             if (size_changed || ctx->clip_rects_versions[dst_frame_id] != ctx->clip_rects_master_version)
                 upload_dirty_pages(dst, ctx->clip_rects_master, ctx->clip_rects_pages[dst_frame_id],
@@ -225,36 +225,36 @@ namespace auik
             ctx->clip_rects_versions[dst_frame_id] = ctx->clip_rects_master_version;
         }
 
-        static u32 push_hit_rect_impl(GPUContext *gpu_context, const RectData &rect)
+        static u32 push_hit_rect_impl(gpu_context *gpu_context, const rect_data &rect)
         {
             auto *ctx = get_agrb_context(gpu_context);
             return ctx->picker->push_hit_rect(rect);
         }
 
-        static void update_hit_rect_impl(GPUContext *gpu_context, u32 id, const RectData &rect)
+        static void update_hit_rect_impl(gpu_context *gpu_context, u32 id, const rect_data &rect)
         {
             auto *ctx = get_agrb_context(gpu_context);
             ctx->picker->update_hit_rect(id, rect);
         }
 
-        static void clear_hit_rects_impl(GPUContext *gpu_context)
+        static void clear_hit_rects_impl(gpu_context *gpu_context)
         {
             auto *ctx = get_agrb_context(gpu_context);
             ctx->picker->clear_hit_rects();
         }
 
-        static void copy_hit_rects_frame_impl(GPUContext *gpu_context, u32 dst_frame_id, u32 src_frame_id)
+        static void copy_hit_rects_frame_impl(gpu_context *gpu_context, u32 dst_frame_id, u32 src_frame_id)
         {
             auto *ctx = get_agrb_context(gpu_context);
             ctx->picker->copy_frame_data(dst_frame_id, src_frame_id);
         }
 
-        static bool create_atlas_texture_impl(GPUContext *gpu_context, AtlasTextureResource *resource,
-                                              const umbf::Image2D &image)
+        static bool create_atlas_texture_impl(gpu_context *gpu_context, atlas_texture_resource *resource,
+                                              const umbf::image2d &image)
         {
             if (!resource || !image.pixels || image.width == 0 || image.height == 0) return false;
             const u32 channel_count = static_cast<u32>(image.channels.size());
-            if (image.format.type != umbf::ImageFormat::Type::uint || image.format.bytes_per_channel != 1) return false;
+            if (image.format.type != umbf::image_type::uint || image.format.bytes_per_channel != 1) return false;
             if (channel_count != 1u && channel_count != 4u) return false;
 
             auto *ctx = get_agrb_context(gpu_context);
@@ -296,7 +296,7 @@ namespace auik
             return true;
         }
 
-        static void destroy_atlas_texture_impl(GPUContext *gpu_context, AtlasTextureResource *resource)
+        static void destroy_atlas_texture_impl(gpu_context *gpu_context, atlas_texture_resource *resource)
         {
             if (!resource || !resource->handle) return;
             auto *ctx = get_agrb_context(gpu_context);
@@ -307,8 +307,8 @@ namespace auik
             *resource = {};
         }
 
-        static bool upload_atlas_texture_impl(GPUContext *gpu_context, AtlasTextureResource *resource,
-                                              const umbf::Image2D &image, u32 width, u32 height, i32 x, i32 y)
+        static bool upload_atlas_texture_impl(gpu_context *gpu_context, atlas_texture_resource *resource,
+                                              const umbf::image2d &image, u32 width, u32 height, i32 x, i32 y)
         {
             if (!resource || !resource->handle || !image.pixels || width == 0 || height == 0) return false;
             auto *ctx = get_agrb_context(gpu_context);
@@ -317,8 +317,8 @@ namespace auik
                                                  vk::Extent3D{width, height, 1}, vk::Offset3D{x, y, 0}, ctx->device);
         }
 
-        static bool create_image_texture_impl(GPUContext *gpu_context, ImageTextureResource *resource,
-                                              const umbf::Image2D &image)
+        static bool create_image_texture_impl(gpu_context *gpu_context, image_texture_resource *resource,
+                                              const umbf::image2d &image)
         {
             if (!resource || !image.pixels || image.width == 0 || image.height == 0) return false;
 
@@ -326,7 +326,7 @@ namespace auik
             const int src_channels = static_cast<int>(image.channels.size());
             if (src_channels <= 0) return false;
 
-            const umbf::ImageFormat rgba8_format{umbf::ImageFormat::Type::uint, 1};
+            const umbf::image_format rgba8_format{umbf::image_type::uint, 1};
             void *rgba_pixels = image.pixels;
             if (image.format != rgba8_format || src_channels != 4)
             {
@@ -376,7 +376,7 @@ namespace auik
             return true;
         }
 
-        static void destroy_image_texture_impl(GPUContext *gpu_context, ImageTextureResource *resource)
+        static void destroy_image_texture_impl(gpu_context *gpu_context, image_texture_resource *resource)
         {
             if (!resource || !resource->handle) return;
             auto *ctx = get_agrb_context(gpu_context);
@@ -388,9 +388,9 @@ namespace auik
         }
     } // namespace detail
 
-    static void destroy_agrb_backend(detail::GPUContext *gpu_context)
+    static void destroy_agrb_backend(detail::gpu_context *gpu_context)
     {
-        detail::AgrbContext *agrb_ctx = static_cast<detail::AgrbContext *>(gpu_context);
+        detail::agrb_context *agrb_ctx = static_cast<detail::agrb_context *>(gpu_context);
         if (agrb_ctx->picker)
         {
             agrb_ctx->picker->destroy(agrb_ctx->device);
@@ -419,9 +419,9 @@ namespace auik
         acul::release(agrb_ctx);
     }
 
-    static bool create_agrb_resources(detail::GPUContext *gpu_context)
+    static bool create_agrb_resources(detail::gpu_context *gpu_context)
     {
-        auto *agrb_ctx = static_cast<detail::AgrbContext *>(gpu_context);
+        auto *agrb_ctx = static_cast<detail::agrb_context *>(gpu_context);
         if (!detail::ensure_bindless_texture_table(agrb_ctx)) return false;
         agrb::managed_buffer clip_buf{
             .required_flags = vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
@@ -432,32 +432,32 @@ namespace auik
         const u32 frames = detail::get_context().frames_in_flight;
         agrb_ctx->clip_rects = acul::alloc_n<agrb::vector<amal::vec4>>(frames);
         for (u32 i = 0; i < frames; ++i) agrb_ctx->clip_rects[i].init(agrb_ctx->device, clip_buf);
-        agrb_ctx->clip_rects_pages = acul::alloc_n<detail::DirtyPageState>(frames);
+        agrb_ctx->clip_rects_pages = acul::alloc_n<detail::dirty_page_state>(frames);
         agrb_ctx->clip_rects_versions = acul::alloc_n<u32>(frames);
         for (u32 i = 0; i < frames; ++i) agrb_ctx->clip_rects_versions[i] = 0u;
         agrb_ctx->clip_rects_reallocated = acul::alloc_n<bool>(frames);
         for (u32 i = 0; i < frames; ++i) agrb_ctx->clip_rects_reallocated[i] = false;
-        agrb_ctx->picker = acul::make_unique<detail::GPUPicker>(agrb_ctx->device);
+        agrb_ctx->picker = acul::make_unique<detail::gpu_picker>(agrb_ctx->device);
         return agrb_ctx->picker->prepare(agrb_ctx);
     }
 
-    AUIK_GBE_AGRB_EXPORT detail::GPUContext *create_agrb_backend(agrb::device &device,
-                                                                 agrb::descriptor_pool *descriptor_pool)
+    AUIK_GBE_AGRB_EXPORT detail::gpu_context *create_agrb_backend(agrb::device &device,
+                                                                  agrb::descriptor_pool *descriptor_pool)
     {
         return create_agrb_backend(device, descriptor_pool, acul::path("shaders") / "auik.umlib");
     }
 
-    AUIK_GBE_AGRB_EXPORT detail::GPUContext *create_agrb_backend(agrb::device &device,
-                                                                 agrb::descriptor_pool *descriptor_pool,
-                                                                 const acul::path &shader_library_path)
+    AUIK_GBE_AGRB_EXPORT detail::gpu_context *create_agrb_backend(agrb::device &device,
+                                                                  agrb::descriptor_pool *descriptor_pool,
+                                                                  const acul::path &shader_library_path)
     {
         agrb::shader_cache shaders;
         const auto result = shaders.load_shader_library(shader_library_path);
         if (!result.success())
-            throw acul::runtime_error(acul::format("Could not load UI shader library: %s (error 0x%llx)",
-                                                  shader_library_path.str().c_str(),
-                                                  static_cast<unsigned long long>(static_cast<u64>(result))));
-        auto *agrb_ctx = acul::alloc<detail::AgrbContext>(device, descriptor_pool);
+            throw acul::runtime_error(acul::format("could not load UI shader library: %s (error 0x%llx)",
+                                                   shader_library_path.str().c_str(),
+                                                   static_cast<unsigned long long>(static_cast<u64>(result))));
+        auto *agrb_ctx = acul::alloc<detail::agrb_context>(device, descriptor_pool);
         agrb_ctx->shader_cache = acul::move(shaders);
         agrb_ctx->shader_library_path = shader_library_path;
         agrb_ctx->create_resources = &create_agrb_resources;
@@ -485,8 +485,8 @@ namespace auik
         return agrb_ctx;
     }
 
-    AUIK_GBE_AGRB_EXPORT TextureID add_agrb_texture(vk::Sampler sampler, vk::ImageView image_view,
-                                                    vk::ImageLayout image_layout)
+    AUIK_GBE_AGRB_EXPORT texture_id add_agrb_texture(vk::Sampler sampler, vk::ImageView image_view,
+                                                     vk::ImageLayout image_layout)
     {
         auto &global_ctx = detail::get_context();
         auto *ctx = detail::get_agrb_context(global_ctx.gpu_ctx);
@@ -505,7 +505,7 @@ namespace auik
         ACUL_ASSERT(global_ctx.textures.size() < global_ctx.max_textures_size && "AUIK texture capacity exceeded");
         if (global_ctx.textures.size() >= global_ctx.max_textures_size) return AUIK_INVALID_TEXTURE_ID;
 
-        global_ctx.textures.push_back(TextureID{handle, static_cast<u32>(global_ctx.textures.size())});
+        global_ctx.textures.push_back(texture_id{handle, static_cast<u32>(global_ctx.textures.size())});
         ctx->bindless_textures.push_back(
             vk::DescriptorImageInfo{}.setSampler(sampler).setImageView(image_view).setImageLayout(image_layout));
 
@@ -544,30 +544,30 @@ namespace auik
 
     AUIK_GBE_AGRB_EXPORT void clear_shader_cache(agrb::device &device)
     {
-        detail::GPUContext *gpu_backend = detail::get_context().gpu_ctx;
+        detail::gpu_context *gpu_backend = detail::get_context().gpu_ctx;
         detail::get_agrb_context(gpu_backend)->shader_cache.reset(device);
     }
 
-    AUIK_GBE_AGRB_EXPORT void destroy_draw_pipeline(DrawPipeline &pipeline, agrb::device &device)
+    AUIK_GBE_AGRB_EXPORT void destroy_draw_pipeline(draw_pipeline &pipeline, agrb::device &device)
     {
         if (pipeline.handle) device.vk_device.destroyPipeline(pipeline.handle, nullptr, device.loader);
         if (pipeline.layout) device.vk_device.destroyPipelineLayout(pipeline.layout, nullptr, device.loader);
         pipeline.descriptor_set_layout.reset();
     }
 
-    bool construct_picker_pipeline(DrawPipeline &pipeline, agrb::device &device, bool bind_pipeline)
+    bool construct_picker_pipeline(draw_pipeline &pipeline, agrb::device &device, bool bind_pipeline)
     {
         auto *gpu_ctx = detail::get_agrb_context(detail::get_context().gpu_ctx);
         return gpu_ctx->picker->construct_pipeline(device, pipeline, bind_pipeline);
     }
 
-    bool configure_picker_pipeline(agrb::graphics_pipeline_batch::artifact &artifact, DrawPipeline &pipeline)
+    bool configure_picker_pipeline(agrb::graphics_pipeline_batch::artifact &artifact, draw_pipeline &pipeline)
     {
         auto *gpu_ctx = detail::get_agrb_context(detail::get_context().gpu_ctx);
         return gpu_ctx->picker->configure_pipeline(gpu_ctx, artifact, pipeline);
     }
 
-    bool configure_service_pipelines(agrb::graphics_pipeline_batch &batch, DrawPipeline *pipelines)
+    bool configure_service_pipelines(agrb::graphics_pipeline_batch &batch, draw_pipeline *pipelines)
     {
         auto &global_ctx = detail::get_context();
         auto &picker_artifact = batch.artifacts.emplace_back();
@@ -577,7 +577,7 @@ namespace auik
         return configure_picker_pipeline(picker_artifact, pipelines[0]);
     }
 
-    bool configure_default_streams(agrb::graphics_pipeline_batch &batch, DrawPipeline *pipelines, DrawStream *streams,
+    bool configure_default_streams(agrb::graphics_pipeline_batch &batch, draw_pipeline *pipelines, draw_stream *streams,
                                    u32 subpass, vk::RenderPass render_pass)
     {
         auto &global_ctx = detail::get_context();
